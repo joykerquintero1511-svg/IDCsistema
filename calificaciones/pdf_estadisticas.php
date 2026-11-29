@@ -8,15 +8,12 @@
 
     session_start();
 
-    if (
-        !isset($_SESSION['rol']) ||
-        ($_SESSION['rol'] != 'profesor' && $_SESSION['rol'] != 'admin')
-    ) {
+    if (!isset($_SESSION['rol']) || ($_SESSION['rol'] != 'profesor' && $_SESSION['rol'] != 'admin')) {
         header("Location: ../login.php");
         exit();
     }
 
-    use Dompdf\Dompdf;
+    use Dompdf\Dompdf; // clase usaremos
 
     // Buscar el período académico activo para generar el reporte de calificaciones.
     $sql_periodo = "
@@ -208,6 +205,8 @@
     $mostrar_actividad_1 = false;
     $mostrar_actividad_2 = false;
 
+    // recorrer uno a uno los registros de los estu
+
     while ($fila_encabezado = mysqli_fetch_assoc($resultado)) {
 
         // Obtener el nombre de la Actividad 1, si fue escrito
@@ -248,9 +247,10 @@
     }
 
     // Regresar el resultado al primer estudiante
-    mysqli_data_seek($resultado, 0);
+    mysqli_data_seek($resultado, 0); // Sirve para regresar el puntero del resultado de MySQLi a la primera fila
 
     // contenido inicial del documento 
+
     $html = '
     <!DOCTYPE html>
     <html lang="es">
@@ -397,6 +397,8 @@
     <div class="iglesia">IGLESIA DIOS EN CASA</div>
 
         <h1>Escuela de Formación Bíblica</h1>
+       
+        
         <h2>Reporte Estadístico de Calificaciones</h2>
     </div>
 
@@ -431,11 +433,13 @@
     $suma_notas = 0;
 
     // Recorrer estudiantes y las calificaciones del grupo.
+
     while ($fila = mysqli_fetch_assoc($resultado)) {
 
         $total_estudiantes++;
 
-        // Comprobar si el estudiante tiene nota final.
+        // Comprobar si el estudiante tiene nota final.comprobacion de nota 
+
         if ($fila['nota_final'] === null || $fila['nota_final'] === "") {
 
             $pendientes++;
@@ -468,10 +472,7 @@
 
     // Construir la tabla estadística.
     $html .= '
-    <tr>
-        <td>Total de estudiantes</td>
-        <td>' . $total_estudiantes . '</td>
-    </tr>
+
     <tr>
         <td>Aprobados</td>
         <td>' . $aprobados . '</td>
@@ -492,9 +493,14 @@
         <td>Promedio general</td>
         <td>' . number_format($promedio_general, 2) . '</td>
     </tr>
+    
+     <tr>
+        <td>Total calificados</td>
+        <td>' . number_format($total_estudiantes++, 0) . '</td>
+    </tr>
 ';
 
-    $html .= '
+    $html .= ' 
     </tbody>
     </table>
     <div class="pie-pagina">
@@ -507,12 +513,10 @@
 
     // Instrucciones 
 
-    $dompdf = new Dompdf();
-    $dompdf->loadHtml($html);
-
-    // Página 2 en adelante: la marca de agua aparece más arriba, buscando centrarla detrás de los estudiantes.
+    $dompdf = new Dompdf(); // se crea ,genera objeto 
+    $dompdf->loadHtml($html); //le entrega 
     $dompdf->setPaper('A4', 'landscape');
-    $dompdf->render();
+    $dompdf->render(); // procesa ,genera 
 
     $canvas = $dompdf->getCanvas();
 
@@ -526,6 +530,8 @@
         $canvas->page_script(function ($pagina, $total, $canvas, $fontMetrics) use ($ruta_marca_agua, $ancho, $alto) {
 
             $x = ($canvas->get_width() - $ancho) / 2;
+
+            //Posicion marca de agua 
 
             if ($pagina == 1) {
                 $y = 180;
