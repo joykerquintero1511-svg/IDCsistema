@@ -1,9 +1,9 @@
     <?php
     // Cargar Dompdf y la conexión del sistema.
-    require_once '../vendor/autoload.php';
+    require_once '../vendor/autoload.php'; // libreria q necesita el sistema incluyendo dompdf 
     require_once '../conexion.php';
 
-    use Dompdf\Dompdf;
+    use Dompdf\Dompdf; // clase usaremos
 
     session_start();
 
@@ -29,6 +29,7 @@
     estudiantes.id_estudiante,
     personas.nombre,
     personas.apellido,
+    personas.cedula,
     niveles.nivel_academico
     FROM inscripciones
     INNER JOIN estudiantes
@@ -97,14 +98,17 @@
         $marca_src = 'data:image/png;base64,' . base64_encode(file_get_contents($marca_archivo));
     }
 
+    // Nombre completo 
     $nombre_completo = mb_strtoupper($datos_certificado['nombre'] . ' ' . $datos_certificado['apellido'], 'UTF-8');
 
+    // para los nombres largos se aplica otra clase css para reducir ,strlen cuenta caracteres
     $clase_nombre = 'nombre';
     if (mb_strlen($nombre_completo, 'UTF-8') > 28) {
         $clase_nombre = 'nombre nombre-largo';
     }
 
-    // Capturar HTML antes de convertirlo en PDF.
+    //Comienzo a guardar el contenido HTML para después convertirlo en PDF.
+
     ob_start();
 
     ?>
@@ -215,9 +219,11 @@
                 color: #163f63;
             }
 
-            .nombre-largo {
-                font-size: 27px;
+            .cedula {
+                font-size: 24px;
+
             }
+
 
             .descripcion {
                 position: absolute;
@@ -352,14 +358,24 @@
                 <h1>IGLESIA DIOS EN CASA</h1>
                 <h3>Escuela de Formación Bíblica</h3>
             </div>
+
+            <!--aca se muestra el titulo del certificado  -->
             <div class="subtitulo">C E R T I F I C A D O</div>
 
             <div class="certifica">Se certifica que</div>
 
-            <div class="<?php echo $clase_nombre; ?>"><?php echo htmlspecialchars($nombre_completo); ?></div>
+            <!--aca se muestra el nombre  -->
+            <div class="<?php echo $clase_nombre; ?>">
+                <?php echo htmlspecialchars($nombre_completo); ?>
+                <div class="cedula">
+                    C.I :<?php echo htmlspecialchars($datos_certificado['cedula']);
+                            ?>
+                </div>
 
+            </div>
             <div class="descripcion">Ha cursado y aprobado satisfactoriamente el nivel de formación</div>
 
+            <!--pARA MOSTRAR EL NIVEL  -->
             <div class="nivel"><strong><?php echo htmlspecialchars($datos_certificado['nivel_academico']); ?></strong></div>
 
             <div class="fecha">Caracas, <?php echo $dia . ' de ' . $mes . ' de ' . $anio; ?></div>
@@ -378,10 +394,10 @@
 
     </html>
     <?php
-    $html = ob_get_clean();
-    $dompdf = new Dompdf();
-    $dompdf->loadHtml($html);
+    $html = ob_get_clean(); // Recupera lo q ya se habia guardado en memoria 
+    $dompdf = new Dompdf(); // se crea ,genera
+    $dompdf->loadHtml($html); //le entrega 
     $dompdf->setPaper('A4', 'landscape');
-    $dompdf->render();
+    $dompdf->render(); // procesa y genera
     $dompdf->stream('certificado.pdf', array('Attachment' => false));
     ?>
