@@ -21,30 +21,28 @@ if (isset($_POST['cedula'])) {
         exit();
     }
 
-    // CORRECCIÓN: Ejecutamos la consulta para que $resultado tenga datos
     $sql = "SELECT id_persona FROM personas WHERE cedula = '$cedula'";
     $resultado = mysqli_query($conexion, $sql);
 
     if ($resultado && mysqli_num_rows($resultado) > 0) {
-        // Si ya existe, aviso informativo (info) con el mensaje de bienvenida y color azul
         echo json_encode([
-            'status' => 'info', 
+            'status' => 'info',
             'mensaje' => '👋 ¡Bienvenido Nuevamente!'
         ]);
     } else {
         echo json_encode([
-            'status' => 'success', 
+            'status' => 'success',
             'mensaje' => '✓ Cédula disponible.'
         ]);
     }
     exit();
-} // <-- IMPORTANTE: Faltaba cerrar esta llave del if de cédula
+}
 
 // 2. VALIDAR CORREO (Acepta 'correo' o 'email' desde AJAX)
 if (isset($_POST['correo']) || isset($_POST['email'])) {
     $correo_input = isset($_POST['correo']) ? $_POST['correo'] : $_POST['email'];
     $correo = mysqli_real_escape_string($conexion, trim($correo_input));
-    
+
     $tipo = isset($_POST['tipo']) ? trim($_POST['tipo']) : 'estudiante';
 
     if (empty($correo)) {
@@ -54,6 +52,22 @@ if (isset($_POST['correo']) || isset($_POST['email'])) {
 
     if (!filter_var($correo, FILTER_VALIDATE_EMAIL)) {
         echo json_encode(['status' => 'error', 'mensaje' => '❌ Formato de correo inválido.']);
+        exit();
+    }
+
+    // Bloquear si el correo pertenece a un profesor o administrador en usuarios
+    $sql_personal = "SELECT id_usuario FROM usuarios 
+                     WHERE LOWER(TRIM(email)) = LOWER('$correo') 
+                     AND rol IN ('profesor', 'admin') 
+                     LIMIT 1";
+    $res_personal = mysqli_query($conexion, $sql_personal);
+
+    if ($res_personal && mysqli_num_rows($res_personal) > 0) {
+        echo json_encode([
+            'status' => 'error',
+            'bloqueado' => true,
+            'mensaje' => '❌ Este correo pertenece a un profesor o administrador.'
+        ]);
         exit();
     }
 
@@ -73,7 +87,6 @@ if (isset($_POST['correo']) || isset($_POST['email'])) {
         }
     }
 
-    // CORRECCIÓN: Usamos la variable correcta con guion bajo ($correo_duplicado)
     if ($correo_duplicado) {
         echo json_encode(['status' => 'info', 'mensaje' => '👋 ¡Bienvenido Nuevamente!']);
     } else {

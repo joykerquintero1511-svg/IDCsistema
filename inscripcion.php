@@ -80,7 +80,7 @@ $id_periodo_activo = $r_inscrip['id_periodo'];
 
                     <div style="max-width: 600px; margin: 0 auto; background: rgba(255, 255, 255, 0.02); padding: 4rem; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.08);">
 
-                        <form action="registrar_estudiantes.php" method="POST" style="text-align: left;">
+                        <form id="form-inscripcion" action="registrar_estudiantes.php" method="POST" style="text-align: left;">
 
                             <input type="hidden" name="id_periodo" value="<?php echo $id_periodo_activo; ?>">
 
@@ -178,7 +178,7 @@ $id_periodo_activo = $r_inscrip['id_periodo'];
                                 </select>
                             </div>
 
-                            <button type="submit" class="btn btn--primary u-fullwidth" style="font-size: 1.6rem; letter-spacing: 2px; text-transform: uppercase; height: 5.5rem; line-height: 5.5rem;">
+                            <button type="submit" id="btn-registrar" class="btn btn--primary u-fullwidth" style="font-size: 1.6rem; letter-spacing: 2px; text-transform: uppercase; height: 5.5rem; line-height: 5.5rem;">
                                 Registrarse
                             </button>
                         </form>
@@ -204,11 +204,24 @@ $id_periodo_activo = $r_inscrip['id_periodo'];
     <script>
         document.addEventListener('DOMContentLoaded', function() {
             const selectNivel = document.querySelector('select[name="id_nivel"]');
+            const btnSubmit = document.getElementById('btn-registrar');
+            const formInscripcion = document.getElementById('form-inscripcion');
+            const inputCedula = document.getElementById('cedula');
+            let correoBloqueado = false;
+            let habiaAutocompletado = false;
+
             const todasLasOpciones = Array.from(selectNivel.options).map(opt => ({
                 value: opt.value,
                 text: opt.text,
                 disabled: opt.disabled
             }));
+
+            function actualizarEstadoBoton() {
+                if (!btnSubmit) return;
+                btnSubmit.disabled = correoBloqueado;
+                btnSubmit.style.opacity = correoBloqueado ? '0.5' : '1';
+                btnSubmit.style.cursor = correoBloqueado ? 'not-allowed' : 'pointer';
+            }
 
             function restaurarTodosLosNiveles() {
                 selectNivel.innerHTML = '';
@@ -224,7 +237,58 @@ $id_periodo_activo = $r_inscrip['id_periodo'];
                 selectNivel.selectedIndex = 0;
             }
 
-            document.getElementById('cedula').addEventListener('blur', function() {
+            function limpiarAutocompletado() {
+                const camposTexto = ['nombre', 'apellidos', 'email', 'direccion', 'fecha_nacimiento', 'telefono', 'contacto_emergencia'];
+                camposTexto.forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) {
+                        el.value = '';
+                        el.style.borderColor = 'rgba(255,255,255,0.1)';
+                        el.style.backgroundColor = 'rgba(255,255,255,0.05)';
+                    }
+                });
+
+                const nacEl = document.getElementById('nacionalidad');
+                if (nacEl) nacEl.selectedIndex = 0;
+
+                const generoEl = document.getElementById('genero');
+                if (generoEl) {
+                    generoEl.selectedIndex = 0;
+                    generoEl.style.borderColor = 'rgba(255,255,255,0.1)';
+                    generoEl.style.backgroundColor = 'rgba(255,255,255,0.05)';
+                }
+
+                const nivelInstEl = document.getElementById('nivel_instruccion');
+                if (nivelInstEl) {
+                    nivelInstEl.selectedIndex = 0;
+                    nivelInstEl.style.borderColor = 'rgba(255,255,255,0.1)';
+                    nivelInstEl.style.backgroundColor = 'rgba(255,255,255,0.05)';
+                }
+
+                const msgEmail = document.getElementById('msg-email');
+                if (msgEmail) msgEmail.textContent = '';
+
+                correoBloqueado = false;
+                habiaAutocompletado = false;
+                actualizarEstadoBoton();
+            }
+
+            // Limpia los datos autocompletados al instante mientras se borra la cédula (< 7 dígitos)
+            inputCedula.addEventListener('input', function() {
+                const valorActual = this.value.trim();
+                const spanCedula = document.getElementById('msg-cedula');
+
+                if (valorActual.length < 7) {
+                    if (spanCedula) spanCedula.textContent = '';
+                    this.style.borderColor = 'rgba(255,255,255,0.1)';
+                    if (habiaAutocompletado) {
+                        limpiarAutocompletado();
+                    }
+                    restaurarTodosLosNiveles();
+                }
+            });
+
+            inputCedula.addEventListener('blur', function() {
                 let cedula = this.value.trim();
                 let spanCedula = document.getElementById('msg-cedula');
 
@@ -239,6 +303,7 @@ $id_periodo_activo = $r_inscrip['id_periodo'];
                         .then(response => response.json())
                         .then(data => {
                             if (!data.error) {
+                                habiaAutocompletado = true;
                                 if (data.nacionalidad) document.getElementById('nacionalidad').value = data.nacionalidad;
                                 document.getElementById('nombre').value = data.nombre;
                                 document.getElementById('apellidos').value = data.apellido;
@@ -260,7 +325,6 @@ $id_periodo_activo = $r_inscrip['id_periodo'];
 
                                     todasLasOpciones.forEach(opt => {
                                         let val = parseInt(opt.value);
-                                        // Aquí está el cambio clave: val <= nivelActual muestra el actual y todos los previos
                                         if (opt.value === '' || val <= nivelActual) {
                                             let optionEl = document.createElement('option');
                                             optionEl.value = opt.value;
@@ -279,12 +343,15 @@ $id_periodo_activo = $r_inscrip['id_periodo'];
                                 let campos = ['nombre', 'apellidos', 'fecha_nacimiento', 'telefono', 'contacto_emergencia', 'direccion', 'email'];
                                 campos.forEach(id => {
                                     let el = document.getElementById(id);
-                                    if(el) {
+                                    if (el) {
                                         el.style.borderColor = '#3b82f6';
                                         el.style.backgroundColor = 'rgba(59, 130, 246, 0.1)';
                                     }
                                 });
                             } else {
+                                if (habiaAutocompletado) {
+                                    limpiarAutocompletado();
+                                }
                                 spanCedula.textContent = "✨ Estudiante Nuevo";
                                 spanCedula.style.color = "#38bdf8";
                                 restaurarTodosLosNiveles();
@@ -293,55 +360,85 @@ $id_periodo_activo = $r_inscrip['id_periodo'];
                         .catch(error => console.error('Error en la búsqueda:', error));
                 } else {
                     spanCedula.textContent = "";
+                    this.style.borderColor = 'rgba(255,255,255,0.1)';
+                    if (habiaAutocompletado) {
+                        limpiarAutocompletado();
+                    }
                     restaurarTodosLosNiveles();
                 }
             });
-        });
-    </script>
 
-    <script>
-        function validarCampoAJAX(inputId, spanId, campoPOST) {
-            let inputElement = document.getElementById(inputId);
-            let spanElement = document.getElementById(spanId);
+            function validarCampoAJAX(inputId, spanId, campoPOST) {
+                let inputElement = document.getElementById(inputId);
+                let spanElement = document.getElementById(spanId);
 
-            if (!inputElement || !spanElement) return;
+                if (!inputElement || !spanElement) return;
 
-            inputElement.addEventListener('blur', function() {
-                let valor = this.value.trim();
+                inputElement.addEventListener('blur', function() {
+                    let valor = this.value.trim();
 
-                if (valor === '') {
-                    spanElement.textContent = '';
-                    this.style.borderColor = '';
-                    return;
-                }
-
-                let formData = new FormData();
-                formData.append(campoPOST, valor);
-                formData.append('tipo', (campoPOST === 'correo') ? 'reinscripcion' : 'estudiante');
-                
-                fetch('validar_campo.php', {
-                        method: 'POST',
-                        body: formData
-                    })
-                    .then(response => response.json())
-                    .then(data => {
-                        spanElement.textContent = data.mensaje;
-                        if (data.status === 'error' || data.status === 'info') {
-                            spanElement.style.color = '#3b82f6';
-                            this.style.borderColor = '#3b82f6';
-                        } else {
-                            spanElement.style.color = '#2ecc71';
-                            this.style.borderColor = '#2ecc71';
+                    if (valor === '') {
+                        spanElement.textContent = '';
+                        this.style.borderColor = 'rgba(255,255,255,0.1)';
+                        if (inputId === 'email') {
+                            correoBloqueado = false;
+                            actualizarEstadoBoton();
                         }
-                    })
-                    .catch(error => {
-                        console.error('Error en la validación:', error);
-                    });
-            });
-        }
+                        return;
+                    }
 
-        validarCampoAJAX('cedula', 'msg-cedula', 'cedula');
-        validarCampoAJAX('email', 'msg-email', 'correo');
+                    let formData = new FormData();
+                    formData.append(campoPOST, valor);
+                    formData.append('tipo', (campoPOST === 'correo') ? 'reinscripcion' : 'estudiante');
+
+                    fetch('validar_campo.php', {
+                            method: 'POST',
+                            body: formData
+                        })
+                        .then(response => response.json())
+                        .then(data => {
+                            spanElement.textContent = data.mensaje;
+                            if (data.status === 'error') {
+                                spanElement.style.color = '#ef4444';
+                                this.style.borderColor = '#ef4444';
+                                if (inputId === 'email') {
+                                    correoBloqueado = true;
+                                    actualizarEstadoBoton();
+                                }
+                            } else if (data.status === 'info') {
+                                spanElement.style.color = '#3b82f6';
+                                this.style.borderColor = '#3b82f6';
+                                if (inputId === 'email') {
+                                    correoBloqueado = false;
+                                    actualizarEstadoBoton();
+                                }
+                            } else {
+                                spanElement.style.color = '#2ecc71';
+                                this.style.borderColor = '#2ecc71';
+                                if (inputId === 'email') {
+                                    correoBloqueado = false;
+                                    actualizarEstadoBoton();
+                                }
+                            }
+                        })
+                        .catch(error => {
+                            console.error('Error en la validación:', error);
+                        });
+                });
+            }
+
+            validarCampoAJAX('cedula', 'msg-cedula', 'cedula');
+            validarCampoAJAX('email', 'msg-email', 'correo');
+
+            if (formInscripcion) {
+                formInscripcion.addEventListener('submit', function(e) {
+                    if (correoBloqueado) {
+                        e.preventDefault();
+                        document.getElementById('email').focus();
+                    }
+                });
+            }
+        });
     </script>
 </body>
 </html>

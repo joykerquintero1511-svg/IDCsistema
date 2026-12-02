@@ -2,9 +2,6 @@
 require_once 'conexion.php';
 global $conexion;
 
-// =========================================================================
-// BLOQUEO DE SEGURIDAD: Verificar si las inscripciones están abiertas
-// =========================================================================
 $q_inscrip = mysqli_query($conexion, "
     SELECT id_periodo, inscripciones_abiertas
     FROM periodos_academicos
@@ -35,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] != 'POST') {
 
 $nombre = mysqli_real_escape_string($conexion, mb_convert_case(mb_strtolower(trim($_POST['nombre'])), MB_CASE_TITLE, 'UTF-8'));
 $apellido = mysqli_real_escape_string($conexion, mb_convert_case(mb_strtolower(trim($_POST['apellidos'])), MB_CASE_TITLE, 'UTF-8'));
-$email = mysqli_real_escape_string($conexion, $_POST['email']);
+$email = mysqli_real_escape_string($conexion, trim($_POST['email']));
 $nacionalidad = mysqli_real_escape_string($conexion, $_POST['nacionalidad']);
 $cedula = mysqli_real_escape_string($conexion, $_POST['cedula']);
 $telefono = mysqli_real_escape_string($conexion, $_POST['telefono']);
@@ -60,6 +57,27 @@ $direccion = mysqli_real_escape_string($conexion, $direccion);
 // Validar campos obligatorios
 if (empty($nombre) || empty($apellido) || empty($email) || empty($cedula) || empty($telefono) || empty($direccion) || empty($id_nivel) || empty($nacionalidad) || empty($fecha_nacimiento)) {
     die("Error: Todos los campos son obligatorios.");
+}
+
+// =========================================================================
+// BLOQUEO DE SEGURIDAD: Impedir correos de profesores o administradores
+// =========================================================================
+$sql_check_staff = "SELECT id_usuario FROM usuarios 
+                    WHERE LOWER(TRIM(email)) = LOWER('$email') 
+                    AND rol IN ('profesor', 'admin') 
+                    LIMIT 1";
+$res_check_staff = mysqli_query($conexion, $sql_check_staff);
+
+if ($res_check_staff && mysqli_num_rows($res_check_staff) > 0) {
+    die("
+    <body style='background-color: #0c0c0c; margin: 0; display:flex; justify-content:center; align-items:center; height:100vh; font-family:sans-serif;'>
+        <div style='background: #111111; padding: 3.5rem; border-radius: 8px; border: 1px solid #ef4444; text-align:center; max-width: 460px;'>
+            <h2 style='color: #ef4444; font-size: 2.2rem; margin-top:0;'>🚫 Correo No Permitido</h2>
+            <p style='color: #cbd5e1; font-size: 1.4rem; margin-bottom: 2rem;'>El correo electrónico ingresado pertenece a un profesor o administrador y no puede utilizarse para inscribir a un estudiante.</p>
+            <a href='inscripcion.php' style='display:inline-block; padding: 1rem 2rem; background: #3b82f6; color:white; text-decoration:none; border-radius:4px; font-size: 1.3rem;'>← Volver al formulario</a>
+        </div>
+    </body>
+    ");
 }
 
 // =========================================================================
@@ -204,7 +222,7 @@ $url_qr_codificada = urlencode($url_validacion);
                         <div style="background: rgba(255,255,255,0.03); border: 2px dashed #3b71a8; padding: 2rem; border-radius: 8px; margin-bottom: 2.5rem;">
 
                             <p style="color: rgba(255, 255, 255, 0.5); font-size: 1.3rem; margin-bottom: 0; line-height: 1.4;">
-                                ⚠️ <b>OBLIGATORIO:</b>  Deberás presentarte en la puerta el primer día de clases para confirmar tu asistencia Con tu numero de <b>Cedula</b>.
+                                ⚠️ <b>OBLIGATORIO:</b> Deberás presentarte en la puerta el primer día de clases para confirmar tu asistencia Con tu numero de <b>Cedula</b>.
                             </p>
                         </div>
 
