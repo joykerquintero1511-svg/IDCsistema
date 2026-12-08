@@ -31,8 +31,10 @@ $sql = "
         estudiantes.email,
         personas.nombre,
         personas.apellido,
+        personas.nacionalidad,
+        personas.cedula,
         personas.telefono
-    FROM estudiantes
+        FROM estudiantes
     INNER JOIN personas
         ON estudiantes.id_persona = personas.id_persona
     WHERE estudiantes.id_estudiante = $id
@@ -45,44 +47,134 @@ if (!$estudiante) {
     die("Estudiante no encontrado.");
 }
 
-// Procesar el formulario cuando se envía
+
+
+// Procesar el formulario cuando se envía.
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-    $nombre = trim($_POST['nombre']);
-    $apellido = trim($_POST['apellido']);
-    $email = trim($_POST['email']);
-    $telefono = trim($_POST['telefono']);
 
+    // Recibir los datos del formulario.
+    $nombre = trim($_POST['nombre'] ?? '');
+    $apellido = trim($_POST['apellido'] ?? '');
+    $email = trim($_POST['email'] ?? '');
+    $telefono = trim($_POST['telefono'] ?? '');
+    $nacionalidad = trim($_POST['nacionalidad'] ?? '');
+    $cedula = trim($_POST['cedula'] ?? '');
 
+    // Verificar que los datos obligatorios estén completos.
+    if (
+        $nombre == '' ||
+        $apellido == '' ||
+        $cedula == '' ||
+        ($nacionalidad != 'V' && $nacionalidad != 'E')
+    ) {
+        $error = "Complete correctamente los datos obligatorios.";
+    } elseif (!ctype_digit($cedula)) {
 
-    if (empty($nombre) || empty($apellido)) {
-        $error = " Nombre y Apellido son obligatorios.";
+        // La cédula solamente puede contener números.
+        $error = "La cédula debe contener únicamente números.";
     } else {
-        $sql_personas = "UPDATE personas SET 
-        nombre = '$nombre',
-        apellido = '$apellido',
-        telefono = '$telefono'
-        WHERE id_persona = " . $estudiante['id_persona'];
 
-        // Actualizar únicamente el correo del estudiante.
-        $sql_estudiantes = "UPDATE estudiantes SET
-        email = '$email'
-        WHERE id_estudiante = $id";
+        // Comprobar que otra persona no tenga esa cédula.
+        $sql_verificar = "SELECT id_persona
+                         FROM personas
+                         WHERE cedula = ?
+                         AND id_persona != ?
+                         LIMIT 1";
 
-        // Guardar los datos personales sin modificar las inscripciones.
-        if (
-            ejecutarConsulta($conexion, $sql_personas) &&
-            ejecutarConsulta($conexion, $sql_estudiantes)
-        ) {
-            $exito = "Estudiante actualizado correctamente.";
+        $verificar = mysqli_prepare($conexion, $sql_verificar);
 
-            // Actualizar los datos mostrados en el formulario.
-            $estudiante['nombre'] = $nombre;
-            $estudiante['apellido'] = $apellido;
-            $estudiante['email'] = $email;
-            $estudiante['telefono'] = $telefono;
+        $id_persona = $estudiante['id_persona'];
+
+        mysqli_stmt_bind_param(
+            $verificar,
+            "si",
+            $cedula,
+            $id_persona
+        );
+
+        mysqli_stmt_execute($verificar);
+        mysqli_stmt_store_result($verificar);
+
+        if (mysqli_stmt_num_rows($verificar) > 0) {
+
+            // La cédula pertenece a otra persona.
+            $error = "La cédula ingresada pertenece a otra persona registrada en el sistema.";
         } else {
-            $error = " Error al actualizar estudiante.";
+
+            // Iniciar una transacción para guardar los cambios juntos.
+            mysqli_begin_transaction($conexion);
+
+            try {
+
+                // Actualizar los datos personales.
+                $sql_personas = "UPDATE personas
+                                 SET nombre = ?,
+                                     apellido = ?,
+                                     telefono = ?,
+                                     nacionalidad = ?,
+                                     cedula = ?
+                                 WHERE id_persona = ?";
+
+                $actualizar_persona = mysqli_prepare($conexion, $sql_personas);
+
+                mysqli_stmt_bind_param(
+                    $actualizar_persona,
+                    "sssssi",
+                    $nombre,
+                    $apellido,
+                    $telefono,
+                    $nacionalidad,
+                    $cedula,
+                    $id_persona
+                );
+
+                if (!mysqli_stmt_execute($actualizar_persona)) {
+                    throw new Exception("Error al actualizar los datos personales.");
+                }
+
+                // Actualizar el correo del estudiante.
+                $sql_estudiantes = "UPDATE estudiantes
+                                    SET email = ?
+                                    WHERE id_estudiante = ?";
+
+                $actualizar_estudiante = mysqli_prepare($conexion, $sql_estudiantes);
+
+                mysqli_stmt_bind_param(
+                    $actualizar_estudiante,
+                    "si",
+                    $email,
+                    $id
+                );
+
+                if (!mysqli_stmt_execute($actualizar_estudiante)) {
+                    throw new Exception("Error al actualizar el correo.");
+                }
+
+                // Confirmar los cambios.
+                mysqli_commit($conexion);
+
+                $exito = "Estudiante actualizado correctamente.";
+
+                // Actualizar los datos mostrados en el formulario.
+                $estudiante['nombre'] = $nombre;
+                $estudiante['apellido'] = $apellido;
+                $estudiante['email'] = $email;
+                $estudiante['telefono'] = $telefono;
+                $estudiante['nacionalidad'] = $nacionalidad;
+                $estudiante['cedula'] = $cedula;
+
+                mysqli_stmt_close($actualizar_persona);
+                mysqli_stmt_close($actualizar_estudiante);
+            } catch (Throwable $e) {
+
+                // Deshacer los cambios si ocurre un error.
+                mysqli_rollback($conexion);
+
+                $error = "No fue posible actualizar los datos del estudiante.";
+            }
         }
+
+        mysqli_stmt_close($verificar);
     }
 }
 ?>
@@ -195,14 +287,6 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         .boton-volver:hover {
             color: #ff5555;
         }
-
-        /* Estilos sutiles para los mensajes de error/éxito */
-        .msg-alert {
-            padding: 0.8rem;
-            border-radius: 6px;
-            margin-bottom: 1rem;
-            font-size: 0.95rem;
-        }
     </style>
 
 
@@ -218,25 +302,27 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                 <h1 class="header-title">Editar Estudiante</h1>
             </div>
         </div>
-
-        <!-- Bloques de alertas estilizados sutilmente -->
-        <?php if ($error): ?>
-            <div class="msg-alert" style="background-color: rgba(255, 85, 85, 0.1); color: #ff5555;">
-                <?php echo $error; ?>
-            </div>
-        <?php endif; ?>
-
-        <?php if ($exito): ?>
-            <div class="msg-alert" style="background-color: rgba(46, 204, 113, 0.1); color: #2ecc71;">
-                <?php echo $exito; ?>
-            </div>
-        <?php endif; ?>
-
         <!-- Tarjeta contenedora del formulario -->
         <div class="form-card">
             <form method="POST">
 
                 <!-- Agregamos class="formulario-input" a cada campo y quitamos los <br> intermedios -->
+                <!-- Nacionalidad del estudiante -->
+                <select name="nacionalidad" class="formulario-input" required>
+                    <option value="V" <?php if ($estudiante['nacionalidad'] == 'V') {
+                                            echo 'selected';
+                                        } ?>>Venezolano (V)</option>
+                    <option value="E" <?php if ($estudiante['nacionalidad'] == 'E') {
+                                            echo 'selected';
+                                        } ?>>Extranjero (E)</option>
+                </select>
+
+                <!-- Cédula del estudiante -->
+                <input type="text" name="cedula" class="formulario-input"
+                    placeholder="Cédula de identidad"
+                    value="<?php echo htmlspecialchars($estudiante['cedula']); ?>"
+                    inputmode="numeric" required>
+
                 <input type="text" name="nombre" class="formulario-input" placeholder="Nombres" value="<?php echo htmlspecialchars($estudiante['nombre']); ?>">
 
                 <input type="text" name="apellido" class="formulario-input" placeholder="Apellido" value="<?php echo htmlspecialchars($estudiante['apellido']); ?>">
@@ -253,6 +339,38 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         </div>
 
     </main>
+
+    <!-- Librería para mostrar alertas personalizadas -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <script>
+        // Mostrar un mensaje si ocurre algún error.
+        <?php if (!empty($error)) { ?>
+            Swal.fire({
+                title: 'No se pudieron guardar los cambios',
+                text: <?php echo json_encode($error); ?>,
+                icon: 'error',
+                background: '#111827',
+                color: '#ffffff',
+                confirmButtonText: 'Entendido',
+                confirmButtonColor: '#3a7bc8'
+            });
+        <?php } ?>
+
+        // Mostrar un mensaje cuando se guardan los cambios.
+        <?php if (!empty($exito)) { ?>
+            Swal.fire({
+                title: '¡Datos actualizados!',
+                text: <?php echo json_encode($exito); ?>,
+                icon: 'success',
+                background: '#111827',
+                color: '#ffffff',
+                confirmButtonText: 'Aceptar',
+                confirmButtonColor: '#3a7bc8'
+            });
+        <?php } ?>
+    </script>
+
 
 </body>
 
