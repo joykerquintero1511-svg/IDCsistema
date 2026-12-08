@@ -186,6 +186,12 @@
                 <div class="valor"><?php echo htmlspecialchars($fila['nacionalidad']); ?></div>
             </div>
 
+            <!-- Mostrar la cédula del estudiante -->
+            <div class="dato">
+                <div class="etiqueta">Cédula:</div>
+                <div class="valor"><?php echo htmlspecialchars($fila['cedula']); ?></div>
+            </div>
+
             <div class="dato">
                 <div class="etiqueta">Nombre:</div>
                 <div class="valor"><?php echo htmlspecialchars(ucwords(strtolower($fila['nombre']))); ?></div>
