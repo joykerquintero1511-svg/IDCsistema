@@ -1,5 +1,6 @@
 <?php
 include("conexion.php");
+require_once 'mensaje_sistema.php';
 
 $mensaje = "";
 $token_valido = false;
@@ -36,14 +37,18 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['token_oculto'])) {
     $update = "UPDATE usuarios SET contraseña = '$password_hash', token = NULL, token_expiracion = NULL WHERE token = '$token_oculto'";
     
     if (mysqli_query($conexion, $update)) {
-        echo "<div style='font-family: Arial; text-align: center; margin-top: 80px;'>
-                <h2 style='color: #2b9348;'>¡Contraseña restablecida con éxito!</h2>
-                <p>Ya puedes iniciar sesión con tu nueva contraseña.</p>
-                <p><a href='login.php' style='background: #0b2545; color: white; padding: 12px 25px; text-decoration: none; border-radius: 5px; font-weight: bold;'>Ir al Login</a></p>
-              </div>";
-        exit;
-    } else {
-        $mensaje = "<p style='color: #d9534f; text-align: center;'>Error al actualizar la contraseña: " . mysqli_error($conexion) . "</p>";
+    AlertaSistema::mostrar(
+        'exito',
+        '¡Contraseña restablecida con éxito!',
+        'Ya puedes iniciar sesión con tu nueva contraseña.',
+        'login.php',
+        'Ir al Login'
+    );
+} else {
+        $mensaje = "<p style='
+    background: rgba(239, 68, 68, 0.12);
+    border-color: rgba(239, 68, 68, 0.4);
+    color: #ef4444;'>Error al actualizar la contraseña: " . mysqli_error($conexion) . "</p>";
         $token_valido = true; // para mantener el formulario activo si falla
     }
 }
@@ -54,6 +59,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['token_oculto'])) {
 <head>
     <meta charset="UTF-8">
     <title>Nueva Contraseña - Escuela Bíblica</title>
+    <link rel="stylesheet" href="mystyle.css">
 </head>
 <body style="font-family: Arial, sans-serif; background: #f4f6f9; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0;">
     <div style="width: 100%; max-width: 400px; background: white; padding: 30px; border-radius: 8px; box-shadow: 0px 4px 10px rgba(0,0,0,0.1);">
