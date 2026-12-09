@@ -56,20 +56,41 @@ $ids_validos = array_column($niveles_permitidos, 'id_nivel');
 // ==========================================
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $id_nivel = mysqli_real_escape_string($conexion, $_POST['id_nivel']);
-    $titulo_tarea = mysqli_real_escape_string($conexion, $_POST['titulo_tarea']);
-    $descripcion = mysqli_real_escape_string($conexion, $_POST['descripcion']);
-    $tema = mysqli_real_escape_string($conexion, $_POST['tema']);
+
+    // Convertir el título de la asignación a mayúsculas.
+    $titulo_tarea = mb_strtoupper(trim($_POST['titulo_tarea']), 'UTF-8');
+
+    // Preparar el título para guardarlo en la base de datos.
+    $titulo_tarea = mysqli_real_escape_string($conexion, $titulo_tarea);
+
+    // Colocar la primera letra de las instrucciones en mayúscula.
+    $descripcion = trim($_POST['descripcion']);
+
+    if ($descripcion != '') {
+        $descripcion = mb_strtoupper(mb_substr($descripcion, 0, 1, 'UTF-8'), 'UTF-8')
+            . mb_substr($descripcion, 1, null, 'UTF-8');
+    }
+
+    // Preparar las instrucciones para guardarlas.
+    $descripcion = mysqli_real_escape_string($conexion, $descripcion);
+
+    // Colocar la primera letra de cada palabra del tema en mayúscula.
+    $tema = mb_convert_case(trim($_POST['tema']), MB_CASE_TITLE, 'UTF-8');
+
+    // Preparar el tema para guardarlo.
+    $tema = mysqli_real_escape_string($conexion, $tema);
+
     $fecha_limite = mysqli_real_escape_string($conexion, $_POST['fecha_limite']);
 
     // Validar permisos del nivel para el período actual
     if (!in_array($id_nivel, $ids_validos)) {
         $mensaje = "<div class='alert-error'>❌ No tienes permiso para publicar en este nivel académico para el período actual.</div>";
     } elseif (!empty($id_nivel) && !empty($titulo_tarea) && !empty($fecha_limite)) {
-        
+
         // INSERT vinculando nivel, profesor y período activo
         $query_insertar = "INSERT INTO asignacion (id_nivel, id_profesor, titulo_tarea, descripcion, tema, fecha_limite, id_periodo) 
                            VALUES ('$id_nivel', '$id_profesor', '$titulo_tarea', '$descripcion', '$tema', '$fecha_limite', $id_periodo_activo)";
-        
+
         if (mysqli_query($conexion, $query_insertar)) {
             $mensaje = "<div class='alert-success'>✓ Asignación publicada exitosamente en el aula virtual para el período actual.</div>";
         } else {
@@ -82,6 +103,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 ?>
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -90,18 +112,19 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     <link rel="stylesheet" href="../css/mystyle.css">
     <link rel="stylesheet" href="../css/movil.css">
 </head>
+
 <body>
 
-    <?php include 'sidebarprof.php'; ?> 
+    <?php include 'sidebarprof.php'; ?>
 
     <main class="main-content">
         <div class="info-card">
             <h3>Publicar Nueva Asignación</h3>
-            
+
             <?php echo $mensaje; ?>
 
             <form action="crear_asignacion.php" method="POST">
-                
+
                 <div class="form-group">
                     <label for="id_nivel">Nivel Académico Destinatario</label>
                     <select name="id_nivel" id="id_nivel" class="form-control" required>
@@ -150,5 +173,6 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     <?php include '../script-seguridad.php'; ?>
 
-</body> 
+</body>
+
 </html>

@@ -151,11 +151,28 @@ if (mysqli_num_rows($res_est) > 0) {
 
     $sql_update_est = "UPDATE estudiantes SET id_nivel='$id_nivel', nivel_instruccion='$nivel_instruccion', email='$email' WHERE id_estudiante='$id_estudiante'";
     mysqli_query($conexion, $sql_update_est);
-
 } else {
-    // Estudiante nuevo
+
+    // Estudiante nuevo: buscar el primer nivel académico.
+    $sql_primer_nivel = "SELECT id_nivel FROM niveles ORDER BY id_nivel ASC LIMIT 1";
+    $resultado_primer_nivel = mysqli_query($conexion, $sql_primer_nivel);
+
+    // Verificar que exista un nivel disponible.
+    if (!$resultado_primer_nivel || mysqli_num_rows($resultado_primer_nivel) == 0) {
+        die("Error: No hay niveles académicos disponibles.");
+    }
+
+    $primer_nivel = mysqli_fetch_assoc($resultado_primer_nivel);
+
+    // Impedir que un estudiante nuevo seleccione un nivel diferente al primero.
+    if ($id_nivel != intval($primer_nivel['id_nivel'])) {
+        die("Error: Los estudiantes nuevos solamente pueden inscribirse en el primer nivel académico.");
+    }
+
+    // Registrar al estudiante en el primer nivel.
     $sql_estudiante = "INSERT INTO estudiantes (id_persona, id_nivel, nivel_instruccion, fecha_registro, email) 
                        VALUES ('$id_persona', '$id_nivel' , '$nivel_instruccion', '$fecha_registro', '$email')";
+
     if (!mysqli_query($conexion, $sql_estudiante)) {
         die("Error al guardar estudiante: " . mysqli_error($conexion));
     }
@@ -191,10 +208,24 @@ $url_qr_codificada = urlencode($url_validacion);
 
     <style>
         @media print {
-            .no-print { display: none !important; }
-            body { background-color: white !important; }
-            .ticket-caja { border: 2px solid black !important; background: white !important; }
-            h2, p, strong { color: black !important; }
+            .no-print {
+                display: none !important;
+            }
+
+            body {
+                background-color: white !important;
+            }
+
+            .ticket-caja {
+                border: 2px solid black !important;
+                background: white !important;
+            }
+
+            h2,
+            p,
+            strong {
+                color: black !important;
+            }
         }
     </style>
 </head>

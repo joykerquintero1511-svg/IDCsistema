@@ -22,7 +22,7 @@
     </div>
     <ul class="menu-links">
         <li><a href="/IDCsistema/profesores/index.php">Inicio</a></li>
-        <li><a href="/IDCsistema/validar.php">Validar Inscripciones</a></li>
+        <li><a href="/IDCsistema/validar.php">Validar Inscripción</a></li>
         <li><a href="/IDCsistema/profesores/crear_asignacion.php">Nueva Asignación</a></li>
         <li><a href="/IDCsistema/profesores/registrar_asistencias.php">Registrar Asistencias</a></li>
         <li><a href="/IDCsistema/calificaciones/index.php">Calificaciones</a></li>
@@ -32,19 +32,19 @@
 
 <!-- Script para la interacción del menú en móvil -->
 <script>
-document.addEventListener('DOMContentLoaded', () => {
-    const menuBtn = document.getElementById('btn-toggle-menu');
-    const sidebar = document.querySelector('.sidebar');
-    const overlay = document.getElementById('sidebar-overlay');
+    document.addEventListener('DOMContentLoaded', () => {
+        const menuBtn = document.getElementById('btn-toggle-menu');
+        const sidebar = document.querySelector('.sidebar');
+        const overlay = document.getElementById('sidebar-overlay');
 
-    function toggleMenu() {
-        sidebar.classList.toggle('active');
-        overlay.classList.toggle('active');
-    }
+        function toggleMenu() {
+            sidebar.classList.toggle('active');
+            overlay.classList.toggle('active');
+        }
 
-    if (menuBtn && sidebar && overlay) {
-        menuBtn.addEventListener('click', toggleMenu);
-        overlay.addEventListener('click', toggleMenu);
-    }
-});
+        if (menuBtn && sidebar && overlay) {
+            menuBtn.addEventListener('click', toggleMenu);
+            overlay.addEventListener('click', toggleMenu);
+        }
+    });
 </script>

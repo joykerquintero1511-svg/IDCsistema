@@ -63,7 +63,7 @@ $query_tareas = "SELECT a.id_asignacion, a.titulo_tarea, a.tema, a.fecha_limite,
                  FROM asignacion a
                  INNER JOIN niveles n ON a.id_nivel = n.id_nivel
                  WHERE a.id_periodo = $id_periodo_activo AND a.id_profesor = $id_profesor
-                 ORDER BY a.id_asignacion DESC LIMIT 5"; 
+                 ORDER BY a.id_asignacion DESC LIMIT 5";
 $result_tareas = mysqli_query($conexion, $query_tareas);
 
 // Si entra al panel de profesor
@@ -72,6 +72,7 @@ $_SESSION['panel_regreso'] = 'index.php';
 
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -80,6 +81,7 @@ $_SESSION['panel_regreso'] = 'index.php';
     <link rel="stylesheet" href="../css/mystyle.css">
     <link rel="stylesheet" href="../css/movil.css">
 </head>
+
 <body>
 
     <?php include 'sidebarprof.php'; ?>
@@ -89,50 +91,53 @@ $_SESSION['panel_regreso'] = 'index.php';
             <h1>Bienvenido Profesor, <?php echo htmlspecialchars($nombre_profesor); ?></h1>
             <!-- INFORMACIÓN CLARA DEL PERÍODO ACTIVO Y NIVELES ASIGNADOS -->
             <p>
-                Escuela de Formación Bíblica • 
-                Período: <strong style="color: #38bdf8;"><?php echo htmlspecialchars($nombre_periodo_activo); ?></strong>  <br> 
+                Escuela de Formación Bíblica •
+                Período: <strong style="color: #38bdf8;"><?php echo htmlspecialchars($nombre_periodo_activo); ?></strong> <br>
                 Nivel Asignado: <span style="color: #f8fafc; font-weight: bold;"><?php echo htmlspecialchars($nivel_asignado); ?></span>
             </p>
         </header>
 
         <div class="dashboard-grid">
-        
-        <div style="display: flex; flex-direction: column; gap: 2.0rem;">
-            
-            <section class="info-card">
-                <h3>Asignaciones Publicadas Recientemente (<?php echo htmlspecialchars($nombre_periodo_activo); ?>)</h3>
-                <ul class="task-list">
-                    <?php if ($result_tareas && mysqli_num_rows($result_tareas) > 0): ?>
-                        <?php while($tarea = mysqli_fetch_assoc($result_tareas)): ?>
-                            <li class="task-item" style="display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #1e293b;">
-                                <div class="item-info">
-                                    <h4 style="color: #38bdf8; margin: 0 0 5px 8px;"><?php echo htmlspecialchars($tarea['titulo_tarea']); ?></h4>
-                                    <p style="color: #94a3b8; margin: 0 0 2px 8px; font-size: 0.9rem;">
-                                        Dirigido a: <span><?php echo htmlspecialchars($tarea['nivel_academico']); ?></span> • Tema: <span><?php echo htmlspecialchars($tarea['tema']); ?></span>
-                                    </p>
-                                    <p style="color: #64748b; margin: 3px 0 0 8px; font-size: 0.85rem;">Fecha límite: <?php echo date('d/m/Y', strtotime($tarea['fecha_limite'])); ?></p>
-                                </div>
-                                <!-- BOTÓN DE ELIMINACIÓN MANUAL -->
-                                <div>
-                                    <a href="eliminar_asignacion.php?id=<?php echo $tarea['id_asignacion']; ?>" 
-                                       onclick="return confirm('¿Estás seguro de que deseas eliminar esta asignación?');" 
-                                       style="background: #7f1d1d; color: #fee2e2; padding: 6px 12px; border-radius: 6px; text-decoration: none; font-size: 0.85rem; font-weight: bold; border: 1px solid #ef4444;">
-                                        🗑️ Eliminar
-                                    </a>
-                                </div>
-                            </li>
-                        <?php endwhile; ?>
-                    <?php else: ?>
-                        <p class="no-data" style="color: #64748b; text-align: center; padding: 20px;">No has publicado ninguna asignación académica todavía para este período.</p>
-                    <?php endif; ?>
-                </ul>
-            </section>
+
+            <div style="display: flex; flex-direction: column; gap: 2.0rem;">
+
+                <section class="info-card">
+                    <h3>Asignaciones Publicadas Recientemente (<?php echo htmlspecialchars($nombre_periodo_activo); ?>)</h3>
+                    <ul class="task-list">
+                        <?php if ($result_tareas && mysqli_num_rows($result_tareas) > 0): ?>
+                            <?php while ($tarea = mysqli_fetch_assoc($result_tareas)): ?>
+                                <li class="task-item" style="display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #1e293b;">
+                                    <div class="item-info">
+                                        <h4 style="color: #38bdf8; margin: 0 0 5px 8px;">
+                                            <?php echo htmlspecialchars(mb_strtoupper($tarea['titulo_tarea'], 'UTF-8')); ?></h4>
+
+                                        <p style="color: #94a3b8; margin: 0 0 2px 8px; font-size: 0.9rem;">
+                                            Dirigido a: <span><?php echo htmlspecialchars($tarea['nivel_academico']); ?></span> • Tema: <span><?php echo htmlspecialchars($tarea['tema']); ?></span>
+                                        </p>
+                                        <p style="color: #64748b; margin: 3px 0 0 8px; font-size: 0.85rem;">Fecha límite: <?php echo date('d/m/Y', strtotime($tarea['fecha_limite'])); ?></p>
+                                    </div>
+                                    <!-- BOTÓN DE ELIMINACIÓN MANUAL -->
+                                    <div>
+                                        <a href="eliminar_asignacion.php?id=<?php echo $tarea['id_asignacion']; ?>"
+                                            onclick="return confirm('¿Estás seguro de que deseas eliminar esta asignación?');"
+                                            style="background: #7f1d1d; color: #fee2e2; padding: 6px 12px; border-radius: 6px; text-decoration: none; font-size: 0.85rem; font-weight: bold; border: 1px solid #ef4444;">
+                                            🗑️ Eliminar
+                                        </a>
+                                    </div>
+                                </li>
+                            <?php endwhile; ?>
+                        <?php else: ?>
+                            <p class="no-data" style="color: #64748b; text-align: center; padding: 20px;">No has publicado ninguna asignación académica todavía para este período.</p>
+                        <?php endif; ?>
+                    </ul>
+                </section>
+
+            </div>
 
         </div>
-        
-    </div>
     </main>
     <?php include '../script-seguridad.php'; ?>
 
 </body>
+
 </html>
