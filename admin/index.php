@@ -89,6 +89,10 @@ $porcentaje_usr  = $usr_total > 0 ? round(($usr_verificados / $usr_total) * 100)
 $q_estado = mysqli_query($conexion, "SELECT inscripciones_abiertas FROM periodos_academicos LIMIT 1");
 $res_estado = mysqli_fetch_assoc($q_estado);
 $estado_actual = $res_estado['inscripciones_abiertas'] ?? 0;
+
+// Mensaje de confirmación si se ejecutó la purga trimestral
+$mostrar_purga_ok = (isset($_GET['purge']) && $_GET['purge'] === 'success');
+$cantidad_purgados = isset($_GET['count']) ? max(0, intval($_GET['count'])) : 0;
 ?>
 
 <!DOCTYPE html>
@@ -110,6 +114,21 @@ $estado_actual = $res_estado['inscripciones_abiertas'] ?? 0;
             <h1><?php echo htmlspecialchars($_SESSION['usuario']); ?><span class="badge">/ Admin</span></h1>
             <p>Control maestro global sobre los parámetros del sistema y accesos de usuarios.</p>
         </div>
+
+        <?php if ($mostrar_purga_ok): ?>
+            <div id="alerta-purga-ok" style="background: rgba(16, 185, 129, 0.14); border: 1px solid #10b981; color: #ecfdf5; padding: 16px 20px; border-radius: 10px; margin-bottom: 22px; display: flex; justify-content: space-between; align-items: center; gap: 15px; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <span style="width: 30px; height: 30px; border-radius: 50%; background: rgba(16, 185, 129, 0.25); border: 1px solid #10b981; color: #10b981; display: inline-flex; align-items: center; justify-content: center; font-weight: bold; flex-shrink: 0;">✓</span>
+                    <div>
+                        <strong style="color: #10b981; font-size: 15px; display: block;">Purga Trimestral Ejecutada</strong>
+                        <span style="color: #cbd5e1; font-size: 13.5px;">
+                            Se eliminaron <strong><?php echo $cantidad_purgados; ?></strong> inscripción(es) pendiente(s) sin confirmar.
+                        </span>
+                    </div>
+                </div>
+                <button type="button" onclick="cerrarAlertaPurga()" aria-label="Cerrar aviso" style="background: transparent; border: none; color: #94a3b8; font-size: 18px; font-weight: bold; cursor: pointer; padding: 4px 8px;">✕</button>
+            </div>
+        <?php endif; ?>
 
         <div class="dashboard-grid">
             
@@ -340,6 +359,17 @@ $estado_actual = $res_estado['inscripciones_abiertas'] ?? 0;
 
     function cerrarModalPurga() {
         document.getElementById('modal-purga').style.display = 'none';
+    }
+
+    function cerrarAlertaPurga() {
+        const alerta = document.getElementById('alerta-purga-ok');
+        if (alerta) {
+            alerta.style.display = 'none';
+        }
+        if (window.history.replaceState) {
+            const urlLimpia = window.location.pathname;
+            window.history.replaceState({}, document.title, urlLimpia);
+        }
     }
 
     // Cerrar si hacen clic fuera de la tarjeta modal

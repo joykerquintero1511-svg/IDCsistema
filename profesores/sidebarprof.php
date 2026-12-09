@@ -22,7 +22,7 @@
     </div>
     <ul class="menu-links">
         <li><a href="/IDCsistema/profesores/index.php">Inicio</a></li>
-        <li><a href="/IDCsistema/validar.php">Validar Asistencia y QR</a></li>
+        <li><a href="/IDCsistema/validar.php">Validar Inscripciones</a></li>
         <li><a href="/IDCsistema/profesores/crear_asignacion.php">Nueva Asignación</a></li>
         <li><a href="/IDCsistema/profesores/registrar_asistencias.php">Registrar Asistencias</a></li>
         <li><a href="/IDCsistema/calificaciones/index.php">Calificaciones</a></li>

@@ -1,29 +1,34 @@
 <?php
-include("conexion.php");
-// Incluimos el motor de correos
-include("mailer.php"); 
+require_once("conexion.php");
+require_once("mailer.php");
+require_once("mensaje_sistema.php");
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     // 1. CAPTURA Y SANITIZACIÓN DE DATOS
     // Preparar el nombre para guardarlo en la base de datos (Formato Nombre Propio)
-    $nombre = trim($_POST['nombre']);
+    $nombre = trim($_POST['nombre'] ?? '');
     $nombre = preg_replace('/\s+/', ' ', $nombre);
     $nombre = mb_convert_case(mb_strtolower($nombre, 'UTF-8'), MB_CASE_TITLE, 'UTF-8');
     $nombre = mysqli_real_escape_string($conexion, $nombre);
 
     // Preparar el correo
-    $email = strtolower(trim($_POST['email']));
+    $email_raw = strtolower(trim($_POST['email'] ?? ''));
 
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        header("Location: registro_usuarios.php?error=correo_invalido");
-        exit();
+    if (!filter_var($email_raw, FILTER_VALIDATE_EMAIL)) {
+        AlertaSistema::mostrar(
+            'error',
+            'Correo Inválido',
+            'El formato del correo electrónico ingresado no es válido. Por favor, verifícalo e inténtalo nuevamente.',
+            'registro_usuarios.php',
+            'Volver al Registro'
+        );
     }
 
-    $email = mysqli_real_escape_string($conexion, $email);
+    $email = mysqli_real_escape_string($conexion, $email_raw);
     
-    $password_plana = $_POST['password'];
-    $rol = $_POST['rol'];
+    $password_plana = $_POST['password'] ?? '';
+    $rol = $_POST['rol'] ?? '';
     $codigo = isset($_POST['codigo_autorizacion']) ? $_POST['codigo_autorizacion'] : '';
     $id_nivel = (isset($_POST['id_nivel']) && !empty($_POST['id_nivel'])) ? intval($_POST['id_nivel']) : null;
 
@@ -32,15 +37,33 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $clave_secreta_admin = "1PEDRO_4_10";
 
     if ($rol == 'profesor' && $codigo !== $clave_secreta_profesor) {
-        die("Error: Clave de Autorización de Profesor incorrecta. <a href='registro_usuarios.php'>Volver</a>");
+        AlertaSistema::mostrar(
+            'error',
+            'Acceso Denegado',
+            'La Clave de Autorización para el rol de Profesor es incorrecta.',
+            'registro_usuarios.php',
+            'Volver al Registro'
+        );
     } elseif ($rol == 'admin' && $codigo !== $clave_secreta_admin) {
-        die("Error: Clave de Autorización de Administrador incorrecta. <a href='registro_usuarios.php'>Volver</a>");
+        AlertaSistema::mostrar(
+            'error',
+            'Acceso Denegado',
+            'La Clave de Autorización para el rol de Administrador es incorrecta.',
+            'registro_usuarios.php',
+            'Volver al Registro'
+        );
     }
 
     // 3. VERIFICAR DUPLICADOS EN USUARIOS
-    $check_email = mysqli_query($conexion, "SELECT id_usuario FROM usuarios WHERE email = '$email'");
-    if (mysqli_num_rows($check_email) > 0) {
-        die("Error: El correo ya está registrado en el sistema. <a href='registro_usuarios.php'>Volver</a>");
+    $check_email = mysqli_query($conexion, "SELECT id_usuario FROM usuarios WHERE email = '$email' LIMIT 1");
+    if ($check_email && mysqli_num_rows($check_email) > 0) {
+        AlertaSistema::mostrar(
+            'advertencia',
+            'Correo ya Registrado',
+            'Este correo electrónico ya posee una cuenta activa o pendiente en el sistema. Intenta iniciar sesión.',
+            'login.php',
+            'Ir al Login'
+        );
     }
 
     // VERIFICAR QUE EL ESTUDIANTE SE ENCUENTRE PREVIAMENTE INSCRITO
@@ -55,13 +78,15 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $resultado_estudiante = mysqli_query($conexion, $sql_buscar_estudiante);
 
         if (!$resultado_estudiante || mysqli_num_rows($resultado_estudiante) == 0) {
-            die(
-                "Error: No existe una inscripción asociada a este correo electrónico. " .
-                "Primero debes completar el proceso de inscripción. " .
-                "<a href='inscripcion.php'>Ir a inscripciones</a>"
+            AlertaSistema::mostrar(
+                'advertencia',
+                'Inscripción Requerida',
+                'No existe una inscripción asociada a este correo electrónico. Primero debes completar el proceso de inscripción en la escuela.',
+                'inscripcion.php',
+                'Ir a Inscripciones'
             );
         }
-    } // <-- Se cerró correctamente la llave del bloque de validación de estudiante
+    }
 
     // 4. ENCRIPTACIÓN DE CONTRASEÑA
     $password_hash = password_hash($password_plana, PASSWORD_BCRYPT);
@@ -85,7 +110,6 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
             $val_nivel = $id_nivel ? $id_nivel : "NULL";
 
-            // Si utilizas la nueva tabla pivote 'profesor_nivel', se inserta aquí
             $sql_prof = "
                 INSERT INTO profesores (nombre, apellido, id_usuario, id_nivel)
                 VALUES ('$primer_nombre', '$apellido', '$nuevo_id', $val_nivel)
@@ -93,7 +117,6 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
             mysqli_query($conexion, $sql_prof);
 
-            // Si tienes habilitada la tabla pivote profesor_nivel:
             if ($id_nivel) {
                 $id_prof_insertado = mysqli_insert_id($conexion);
                 @mysqli_query($conexion, "INSERT INTO profesor_nivel (id_profesor, id_nivel) VALUES ($id_prof_insertado, $id_nivel)");
@@ -120,37 +143,43 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         ";
 
         // Envío mediante la función validada de mailer.php
-        $correo_enviado = enviarCorreo($email, $asunto, $cuerpo);
+        $correo_enviado = enviarCorreo($email_raw, $asunto, $cuerpo);
+        $email_mostrar = htmlspecialchars($email_raw);
 
         if ($correo_enviado === true) {
-            echo "<div style='font-family: sans-serif; max-width: 500px; margin: 50px auto; padding: 20px; background: #111; color: #fff; text-align: center; border-radius: 8px;'>";
-            echo "<h3 style='color: #2ecc71;'>¡Registro Exitoso!</h3>";
-            echo "<p>Hemos enviado un correo de verificación a <strong>$email</strong>. Por favor revisa tu bandeja de entrada o spam para activar tu cuenta.</p>";
-            echo "<a href='login.php' style='color: #38bdf8;'>Ir al Iniciar Sesión</a>";
-            echo "</div>";
+            AlertaSistema::mostrar(
+                'exito',
+                '¡Registro Exitoso!',
+                "Hemos enviado un correo de verificación a <strong>{$email_mostrar}</strong>. Por favor revisa tu bandeja de entrada o spam para activar tu cuenta.",
+                'login.php',
+                'Ir al Login'
+            );
         } else {
-            echo "<div style='font-family: sans-serif; max-width: 500px; margin: 50px auto; padding: 20px; background: #111; color: #fff; text-align: center; border-radius: 8px;'>";
-            echo "<h3 style='color: #f39c12;'>Registro Guardado con Observación</h3>";
-            echo "<p>El usuario se creó correctamente, pero no pudimos enviar el correo de activación automáticamente.</p>";
-            echo "<a href='login.php' style='color: #38bdf8;'>Ir al Iniciar Sesión</a>";
-            echo "</div>";
+            AlertaSistema::mostrar(
+                'advertencia',
+                'Registro Guardado con Observación',
+                'Tu usuario se creó correctamente, pero no pudimos enviar el correo de activación automáticamente. Contacta a la administración.',
+                'login.php',
+                'Ir al Login'
+            );
         }
 
     } else {
-        echo "Error al registrar usuario: " . mysqli_error($conexion);
+        AlertaSistema::mostrar(
+            'error',
+            'Error al Registrar Usuario',
+            'Ocurrió un problema técnico al guardar tu cuenta en la base de datos. Inténtalo nuevamente.',
+            'registro_usuarios.php',
+            'Volver al Registro'
+        );
     }
+} else {
+    AlertaSistema::mostrar(
+        'error',
+        'Acceso No Permitido',
+        'No puedes acceder directamente a este archivo sin enviar el formulario de registro.',
+        'registro_usuarios.php',
+        'Ir al Registro'
+    );
 }
 ?>
-
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Procesando Registro...</title>
-    <link rel="icon" href="images/EFB.png" type="image/x-icon">
-</head>
-<body>
-    
-</body>
-</html>

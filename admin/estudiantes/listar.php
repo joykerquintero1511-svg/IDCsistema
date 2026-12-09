@@ -148,7 +148,7 @@
                 </a>
 
                 <a href="../../validar.php" class="buttom-estudiantes">
-                    Validar Asistencia
+                    Validar Inscripciones
                 </a>
 
                 <a href="../promover_estudiantes.php" class="buttom-estudiantes">

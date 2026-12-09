@@ -9,15 +9,13 @@ if (!isset($_SESSION['rol']) || $_SESSION['rol'] !== 'profesor') {
     exit();
 }
 
-$id_usuario = $_SESSION['id_usuario'];
+$id_usuario = intval($_SESSION['id_usuario']);
 $mensaje = "";
 $tipo_mensaje = "";
 
 // ==========================================
 // 2. OBTENER LOS NIVELES AUTORIZADOS DEL PROFESOR
 // ==========================================
-// Obtener únicamente los niveles asignados al profesor
-// durante el período académico que está activo.
 $sql_niveles = "
     SELECT niveles.id_nivel, niveles.nivel_academico
     FROM niveles
@@ -33,72 +31,85 @@ $sql_niveles = "
 ";
 $resultado_niveles = mysqli_query($conexion, $sql_niveles);
 
-// Guardamos los niveles en un array para usarlos tanto en el select como en la validación de seguridad
 $niveles_permitidos = [];
-while ($row_niv = mysqli_fetch_assoc($resultado_niveles)) {
-    $niveles_permitidos[$row_niv['id_nivel']] = $row_niv['nivel_academico'];
+if ($resultado_niveles) {
+    while ($row_niv = mysqli_fetch_assoc($resultado_niveles)) {
+        $id_n = intval($row_niv['id_nivel']);
+        $niveles_permitidos[$id_n] = $row_niv['nivel_academico'];
+    }
 }
 
-// Capturamos el nivel seleccionado por el método GET
-$nivel_seleccionado = isset($_GET['nivel']) ? $_GET['nivel'] : '';
+// Capturamos el nivel seleccionado por GET
+$nivel_seleccionado = (isset($_GET['nivel']) && $_GET['nivel'] !== '') ? intval($_GET['nivel']) : 0;
 
-// Validar que el nivel seleccionado realmente le pertenezca a este profesor
-if ($nivel_seleccionado != "" && !array_key_exists($nivel_seleccionado, $niveles_permitidos)) {
-    // Si intenta seleccionar un nivel no autorizado, bloqueamos o limpiamos
-    $nivel_seleccionado = "";
+// Validar que el nivel seleccionado pertenezca a este profesor
+if ($nivel_seleccionado > 0 && !array_key_exists($nivel_seleccionado, $niveles_permitidos)) {
+    $nivel_seleccionado = 0;
 }
 
 // ==========================================
 // 3. LÓGICA DE GUARDADO (MÉTODO POST)
 // ==========================================
 if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['guardar_asistencia'])) {
-    $fecha_clase = $_POST['fecha_clase'] ?? '';
+    $fecha_clase = trim($_POST['fecha_clase'] ?? '');
     $asistencias = $_POST['asistencia'] ?? [];
     $observaciones = $_POST['observaciones'] ?? [];
-    $nivel_formulario = $_POST['id_nivel'] ?? '';
+    $nivel_formulario = isset($_POST['id_nivel']) && $_POST['id_nivel'] !== ''
+        ? intval($_POST['id_nivel'])
+        : $nivel_seleccionado;
 
     // Validación de seguridad estricta en el POST
-    if (!array_key_exists($nivel_formulario, $niveles_permitidos)) {
+    if ($nivel_formulario <= 0 || !array_key_exists($nivel_formulario, $niveles_permitidos)) {
         $mensaje = "No tienes autorización para registrar asistencia en este nivel.";
         $tipo_mensaje = "error";
     } elseif (empty($fecha_clase)) {
         $mensaje = "Seleccione una fecha válida.";
         $tipo_mensaje = "error";
-    } elseif (empty($asistencias)) {
+    } elseif (empty($asistencias) || !is_array($asistencias)) {
         $mensaje = "No hay datos de asistencia para guardar.";
         $tipo_mensaje = "error";
     } else {
-        // Iniciamos transacción manualmente
         mysqli_autocommit($conexion, FALSE);
         $error_flag = false;
+        $detalle_error = "";
 
         $sql_insert = "INSERT INTO asistencia (id_estudiante, fecha, estado, observaciones) VALUES (?, ?, ?, ?)";
         $stmt = mysqli_prepare($conexion, $sql_insert);
 
         if ($stmt) {
             foreach ($asistencias as $id_alumno => $estado) {
+                $id_alumno_int = intval($id_alumno);
+                $estado_limpio = trim($estado);
                 $obs = isset($observaciones[$id_alumno]) ? trim($observaciones[$id_alumno]) : "";
-                // Vinculamos parámetros: i=entero, s=string
-                mysqli_stmt_bind_param($stmt, "isss", $id_alumno, $fecha_clase, $estado, $obs);
+
+                if ($id_alumno_int <= 0 || !in_array($estado_limpio, ['Presente', 'Ausente', 'Justificado'])) {
+                    $error_flag = true;
+                    $detalle_error = "Estado de asistencia no válido.";
+                    break;
+                }
+
+                mysqli_stmt_bind_param($stmt, "isss", $id_alumno_int, $fecha_clase, $estado_limpio, $obs);
 
                 if (!mysqli_stmt_execute($stmt)) {
                     $error_flag = true;
+                    $detalle_error = mysqli_stmt_error($stmt);
                     break;
                 }
             }
             mysqli_stmt_close($stmt);
         } else {
             $error_flag = true;
+            $detalle_error = mysqli_error($conexion);
         }
 
-        // Confirmamos o revertimos según el resultado
         if (!$error_flag) {
             mysqli_commit($conexion);
             $mensaje = "Asistencia registrada correctamente para la fecha: " . date('d-m-Y', strtotime($fecha_clase));
             $tipo_mensaje = "success";
+            $nivel_seleccionado = $nivel_formulario;
         } else {
             mysqli_rollback($conexion);
-            $mensaje = "Error al guardar en la base de datos: " . mysqli_error($conexion);
+            $mensaje = "Error al guardar en la base de datos: " . htmlspecialchars($detalle_error);
             $tipo_mensaje = "error";
         }
         mysqli_autocommit($conexion, TRUE);
@@ -109,28 +120,24 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['guardar_asistencia']))
 // 4. CONSULTA DE ESTUDIANTES FILTRADA POR NIVEL AUTORIZADO
 // ==========================================
 $resultado_estudiantes = null;
-if ($nivel_seleccionado != "") {
-    $nivel_seguro = mysqli_real_escape_string($conexion, $nivel_seleccionado);
-
-    // Consultar únicamente estudiantes con inscripción activa
-    // en el nivel seleccionado y en el período académico activo.
+if ($nivel_seleccionado > 0) {
     $sql_estudiantes = "
-    SELECT estudiantes.id_estudiante,
-           personas.nombre,
-           personas.apellido,
-           personas.cedula
-    FROM inscripciones
-    INNER JOIN estudiantes
-        ON inscripciones.id_estudiante = estudiantes.id_estudiante
-    INNER JOIN personas
-        ON estudiantes.id_persona = personas.id_persona
-    INNER JOIN periodos_academicos
-        ON inscripciones.id_periodo = periodos_academicos.id_periodo
-    WHERE inscripciones.id_nivel = '$nivel_seguro'
-    AND inscripciones.estado = 1
-    AND periodos_academicos.estado = 1
-    ORDER BY personas.apellido ASC
-";
+        SELECT estudiantes.id_estudiante,
+               personas.nombre,
+               personas.apellido,
+               personas.cedula
+        FROM inscripciones
+        INNER JOIN estudiantes
+            ON inscripciones.id_estudiante = estudiantes.id_estudiante
+        INNER JOIN personas
+            ON estudiantes.id_persona = personas.id_persona
+        INNER JOIN periodos_academicos
+            ON inscripciones.id_periodo = periodos_academicos.id_periodo
+        WHERE inscripciones.id_nivel = '$nivel_seleccionado'
+        AND inscripciones.estado = 1
+        AND periodos_academicos.estado = 1
+        ORDER BY personas.apellido ASC
+    ";
 
     $resultado_estudiantes = mysqli_query($conexion, $sql_estudiantes);
 }
@@ -357,7 +364,7 @@ if ($nivel_seleccionado != "") {
         <div class="card">
 
             <?php if (!empty($mensaje)): ?>
-                <div class="alert alert-<?php echo $tipo_mensaje; ?>">
+                <div class="alert alert-<?php echo htmlspecialchars($tipo_mensaje); ?>">
                     <?php echo $mensaje; ?>
                 </div>
             <?php endif; ?>
@@ -367,8 +374,8 @@ if ($nivel_seleccionado != "") {
                 <form method="GET" action="">
                     <select name="nivel" onchange="this.form.submit()" class="promocion-select" required>
                         <option value="" style="color: white; background-color: #1e293b; padding: 10px; border-radius: 6px;">-- Seleccione un nivel --</option>
-                        <?php foreach ($niveles_permitidos as $id_n => $nombre_n):  ?>
-                            <option value="<?php echo $id_n; ?>" <?php if ($nivel_seleccionado == $id_n) echo 'selected'; ?> style="color: white; background-color: #1e293b; padding: 10px; border-radius: 6px;">
+                        <?php foreach ($niveles_permitidos as $id_n => $nombre_n): ?>
+                            <option value="<?php echo $id_n; ?>" <?php if ($nivel_seleccionado === $id_n) echo 'selected'; ?> style="color: white; background-color: #1e293b; padding: 10px; border-radius: 6px;">
                                 <?php echo htmlspecialchars($nombre_n); ?>
                             </option>
                         <?php endforeach; ?>
@@ -376,10 +383,11 @@ if ($nivel_seleccionado != "") {
                 </form>
             </div>
 
-
-            <?php if ($nivel_seleccionado != ""): ?>
+            <?php if ($nivel_seleccionado > 0): ?>
 
                 <form action="registrar_asistencias.php?nivel=<?php echo $nivel_seleccionado; ?>" method="POST">
+                    <input type="hidden" name="id_nivel" value="<?php echo $nivel_seleccionado; ?>">
+
                     <div class="form-header">
                         <h2>Lista de Estudiantes</h2>
                         <div>
