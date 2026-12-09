@@ -58,6 +58,68 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             continue;
         }
 
+        // Buscar el último período en el que el estudiante
+        // estuvo inscrito en su nivel académico actual.
+        $sql_inscripcion = "
+    SELECT inscripciones.id_periodo
+    FROM inscripciones
+    WHERE inscripciones.id_estudiante = '$id_estudiante'
+    AND inscripciones.id_nivel = '$id_nivel_actual'
+    AND inscripciones.estatus_presencial = 'asistido'
+    ORDER BY inscripciones.id_periodo DESC,
+             inscripciones.id_inscripcion DESC
+    LIMIT 1
+";
+
+        $resultado_inscripcion = mysqli_query($conexion, $sql_inscripcion);
+
+        // No promover si no se pudo comprobar una inscripción confirmada.
+        if (!$resultado_inscripcion || mysqli_num_rows($resultado_inscripcion) == 0) {
+            continue;
+        }
+
+        $inscripcion_actual = mysqli_fetch_assoc($resultado_inscripcion);
+        $id_periodo_calificacion = intval($inscripcion_actual['id_periodo']);
+
+        // Verificar las notas finales del estudiante
+        // en el nivel y período correspondientes.
+        $sql_calificaciones = "
+    SELECT
+        COUNT(*) AS total_evaluaciones,
+        SUM(
+            CASE
+                WHEN nota_final IS NULL OR nota_final < 14
+                THEN 1
+                ELSE 0
+            END
+        ) AS evaluaciones_no_aprobadas
+    FROM calificaciones
+    WHERE id_estudiante = '$id_estudiante'
+    AND id_nivel = '$id_nivel_actual'
+    AND id_periodo = '$id_periodo_calificacion'
+";
+
+        $resultado_calificaciones = mysqli_query($conexion, $sql_calificaciones);
+
+        // No promover si ocurre un error al consultar las notas.
+        if (!$resultado_calificaciones) {
+            continue;
+        }
+
+        $calificaciones = mysqli_fetch_assoc($resultado_calificaciones);
+
+        // No promover estudiantes sin evaluaciones registradas.
+        if (intval($calificaciones['total_evaluaciones']) == 0) {
+            continue;
+        }
+
+        // No promover estudiantes con alguna evaluación
+        // reprobada o pendiente.
+        if (intval($calificaciones['evaluaciones_no_aprobadas']) > 0) {
+            continue;
+        }
+
+
         // Actualizar únicamente el nivel académico del estudiante.
         // La promoción no crea ni desactiva inscripciones.
         $sql_update = "UPDATE estudiantes
