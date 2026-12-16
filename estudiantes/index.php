@@ -9,18 +9,21 @@ if (!isset($_SESSION['id_usuario']) || ($_SESSION['rol'] !== 'estudiante' && $_S
 }
 
 // 2. CAPTURAR DATOS DE LA SESIÓN
-$id_estudiante = $_SESSION['id_estudiante'] ?? 0; 
+$id_estudiante = intval($_SESSION['id_estudiante'] ?? 0); 
 $nombre_estudiante = $_SESSION['usuario'] ?? 'Estudiante';
-$id_nivel = $_SESSION['id_nivel'] ?? 0; 
+$id_nivel = intval($_SESSION['id_nivel'] ?? 0); 
 
 // ==========================================
 // 3. OBTENER EL PERÍODO ACTIVO ACTUAL
 // ==========================================
-$query_pa = "SELECT id_periodo FROM periodos_academicos WHERE estado = 1 LIMIT 1";
+$query_pa = "SELECT * FROM periodos_academicos WHERE estado = 1 LIMIT 1";
 $res_pa = mysqli_query($conexion, $query_pa);
 $id_periodo_activo = 0;
+$nombre_periodo_activo = "Ninguno";
+
 if ($res_pa && $row_pa = mysqli_fetch_assoc($res_pa)) {
     $id_periodo_activo = intval($row_pa['id_periodo']);
+    $nombre_periodo_activo = $row_pa['nombre_periodo'] ?? ($row_pa['lapso'] ?? 'Período Actual');
 }
 
 // Buscar el nombre descriptivo del nivel académico
@@ -45,10 +48,13 @@ $query_tareas = "SELECT * FROM asignacion
 $result_tareas = mysqli_query($conexion, $query_tareas);
 
 // ==========================================
-// 5. CONSULTA: Historial de Calificaciones
+// 5. CONSULTA: Historial de Calificaciones con su Período
 // ==========================================
-$query_notas = "SELECT c.evaluacion, c.descripcion_nota_1, c.descripcion_nota_2, c.nota_1, c.nota_2, c.nota_final, c.observacion, c.fecha_calificado
+$query_notas = "SELECT c.evaluacion, c.descripcion_nota_1, c.descripcion_nota_2,
+                       c.nota_1, c.nota_2, c.nota_final, c.observacion, c.fecha_calificado,
+                       c.id_periodo, pa.*
                 FROM calificaciones c
+                LEFT JOIN periodos_academicos pa ON c.id_periodo = pa.id_periodo
                 WHERE c.id_estudiante = '$id_estudiante'
                 ORDER BY c.fecha_calificado DESC";
 $result_notas = mysqli_query($conexion, $query_notas);
@@ -98,7 +104,10 @@ if ($result_notas && mysqli_num_rows($result_notas) > 0) {
     <!-- CABECERA DE BIENVENIDA -->
     <div class="welcome-header">
         <h1>Bienvenido a <?php echo htmlspecialchars($nombre_nivel); ?>, <?php echo htmlspecialchars($nombre_estudiante); ?></h1>
-        <p>Escuela de Formación Bíblica • Tu espacio de crecimiento espiritual y académico</p>
+        <p>
+            Escuela de Formación Bíblica • Tu espacio de crecimiento espiritual y académico <br>
+            Período: <strong style="color: #38bdf8;"><?php echo htmlspecialchars($nombre_periodo_activo); ?></strong>
+        </p>
     </div>
 
     <!-- REJILLA DE CONTENIDO (DASHBOARD GRID) -->
@@ -146,6 +155,7 @@ if ($result_notas && mysqli_num_rows($result_notas) > 0) {
                     <table class="data-table">
                         <thead>
                             <tr>
+                                <th>Período</th>
                                 <th>Evaluación</th>
                                 <th><?php echo htmlspecialchars($nombre_nota_1); ?></th>
                                 <th><?php echo htmlspecialchars($nombre_nota_2); ?></th>
@@ -154,8 +164,15 @@ if ($result_notas && mysqli_num_rows($result_notas) > 0) {
                             </tr>
                         </thead>
                         <tbody>
-                            <?php while ($nota = mysqli_fetch_assoc($result_notas)): ?>
+                            <?php while ($nota = mysqli_fetch_assoc($result_notas)): 
+                                $periodo_fila = $nota['nombre_periodo'] ?? ($nota['lapso'] ?? (!empty($nota['id_periodo']) ? 'Período #' . intval($nota['id_periodo']) : 'Sin período'));
+                            ?>
                                 <tr>
+                                    <td>
+                                        <span style="color: #38bdf8; font-weight: 600; font-size: 0.88rem;">
+                                            <?php echo htmlspecialchars($periodo_fila); ?>
+                                        </span>
+                                    </td>
                                     <td>
                                     <?php
                                     if ($nota['evaluacion'] === null || $nota['evaluacion'] === "") {
