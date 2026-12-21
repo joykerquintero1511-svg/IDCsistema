@@ -80,18 +80,39 @@ if (isset($_POST['correo']) || isset($_POST['email'])) {
             $correo_duplicado = true;
         }
     } else {
-        $sql_estudiantes = "SELECT id_estudiante FROM estudiantes WHERE email = '$correo'";
+        // Comprobar si el correo pertenece al estudiante indicado.
+        $cedula_estudiante = isset($_POST['cedula_estudiante'])
+            ? mysqli_real_escape_string($conexion, trim($_POST['cedula_estudiante']))
+            : '';
+
+        $sql_estudiantes = "SELECT estudiantes.id_estudiante, personas.cedula
+                    FROM estudiantes
+                    INNER JOIN personas
+                        ON estudiantes.id_persona = personas.id_persona
+                    WHERE LOWER(TRIM(estudiantes.email)) = LOWER('$correo')
+                    LIMIT 1";
+
         $res_estudiantes = mysqli_query($conexion, $sql_estudiantes);
+
         if ($res_estudiantes && mysqli_num_rows($res_estudiantes) > 0) {
+            $fila_estudiante = mysqli_fetch_assoc($res_estudiantes);
+
+            if ($fila_estudiante['cedula'] != $cedula_estudiante) {
+                echo json_encode([
+                    'status' => 'error',
+                    'mensaje' => '❌ Este correo ya pertenece a otro estudiante.'
+                ]);
+                exit();
+            }
+
             $correo_duplicado = true;
         }
     }
 
     if ($correo_duplicado) {
-        echo json_encode(['status' => 'info', 'mensaje' => '👋 ¡Bienvenido Nuevamente!']);
+        echo json_encode(['status' => 'info', 'mensaje' => '✓ Correo verificado.']);
     } else {
         echo json_encode(['status' => 'success', 'mensaje' => '✓ Correo válido y disponible.']);
     }
     exit();
 }
-?>

@@ -121,8 +121,13 @@ if (!$resultado_niveles) {
                         </select>
                     </div>
 
-                    <p class="admin-aviso">
-                        ⚠️ Esta acción conservará el historial académico anterior y creará una nueva inscripción activa en el nivel seleccionado.
+                    <p style="color:#fbbf24; font-size:13px; line-height:1.6;">
+                        ⚠️ <strong>Advertencia:</strong> Al reiniciar el recorrido
+                        académico se eliminarán permanentemente las calificaciones,
+                        asistencias e inscripciones anteriores de este estudiante.
+
+                        Sus datos personales se conservarán y se creará una nueva
+                        inscripción en el nivel seleccionado.
                     </p>
 
                     <button type="submit" class="admin-btn-submit">
@@ -156,7 +161,7 @@ if (!$resultado_niveles) {
             // Mostrar una ventana de confirmación personalizada
             Swal.fire({
                 title: '¿Reiniciar recorrido académico?',
-                text: 'El estudiante comenzará nuevamente desde el nivel seleccionado. Su historial académico anterior se conservará.',
+                html: 'El estudiante iniciará un nuevo recorrido desde el nivel seleccionado.<br><br>Su historial académico anterior será eliminado de forma <b>permanente</b>.',
                 icon: 'warning',
                 background: '#111827',
                 color: '#ffffff',
@@ -178,9 +183,6 @@ if (!$resultado_niveles) {
         });
     </script>
 
-</body>
-
-</html>
 </body>
 
 </html>

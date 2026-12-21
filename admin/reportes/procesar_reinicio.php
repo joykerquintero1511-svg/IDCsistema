@@ -1,145 +1,158 @@
-    <?php
 
-    include '../../session-start.php';
-    require_once '../../conexion.php';
+        <?php
+        require_once '../../session-start.php';
+        require_once '../../conexion.php';
 
-    if (!isset($_POST['id_estudiante']) || !isset($_POST['id_nivel_nuevo'])) {
-        die("Faltan datos para realizar el reinicio.");
-    }
+        // Solo el administrador puede reiniciar recorridos.
+        if (!isset($_SESSION['rol']) || $_SESSION['rol'] !== 'admin') {
+            http_response_code(403);
+            exit('No tienes permiso para realizar esta acción.');
+        }
 
-    $id_estudiante = intval($_POST['id_estudiante']);
-    $id_nivel_nuevo = intval($_POST['id_nivel_nuevo']);
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            http_response_code(405);
+            exit('Solicitud no permitida.');
+        }
 
-    if ($id_estudiante <= 0 || $id_nivel_nuevo <= 0) {
-        die("Los datos recibidos no son válidos.");
-    }
+        $id_estudiante = filter_input(INPUT_POST, 'id_estudiante', FILTER_VALIDATE_INT);
+        $id_nivel_nuevo = filter_input(INPUT_POST, 'id_nivel_nuevo', FILTER_VALIDATE_INT);
 
-    // Verificar que el nivel seleccionado exista
-    $sql_verificar_nivel = "SELECT id_nivel
-                        FROM niveles
-                        WHERE id_nivel = '$id_nivel_nuevo'";
+        if (!$id_estudiante || !$id_nivel_nuevo) {
+            exit('Los datos recibidos no son válidos.');
+        }
 
-    $resultado_verificar_nivel = $conexion->query($sql_verificar_nivel);
+        try {
+            $conexion->begin_transaction();
 
-    if (!$resultado_verificar_nivel || $resultado_verificar_nivel->num_rows == 0) {
-        die("El nivel seleccionado no es válido.");
-    }
+            // Comprobar y bloquear el registro del estudiante.
+            $consulta = $conexion->prepare(
+                "SELECT id_nivel
+                FROM estudiantes
+                WHERE id_estudiante = ?
+                FOR UPDATE"
+            );
+            $consulta->bind_param('i', $id_estudiante);
+            $consulta->execute();
+            $estudiante = $consulta->get_result()->fetch_assoc();
+            $consulta->close();
 
-    // Consultar el estudiante y su nivel académico actual
-    $sql_verificar_estudiante = "SELECT id_estudiante, id_nivel
-                             FROM estudiantes
-                             WHERE id_estudiante = '$id_estudiante'";
+            if (!$estudiante) {
+                throw new Exception('El estudiante no existe.');
+            }
 
-    $resultado_verificar_estudiante = $conexion->query($sql_verificar_estudiante);
+            // Mantener la regla de reiniciar a un nivel anterior.
+            if ($id_nivel_nuevo >= (int)$estudiante['id_nivel']) {
+                throw new Exception(
+                    'Debes seleccionar un nivel anterior al actual.'
+                );
+            }
 
-    if (!$resultado_verificar_estudiante || $resultado_verificar_estudiante->num_rows == 0) {
-        die("El estudiante no existe.");
-    }
+            // Comprobar que el nivel de destino existe.
+            $consulta = $conexion->prepare(
+                "SELECT id_nivel
+                FROM niveles
+                WHERE id_nivel = ?"
+            );
+            $consulta->bind_param('i', $id_nivel_nuevo);
+            $consulta->execute();
+            $nivel = $consulta->get_result()->fetch_assoc();
+            $consulta->close();
 
-    // Obtener el nivel actual del estudiante
-    $estudiante = $resultado_verificar_estudiante->fetch_assoc();
-    $id_nivel_actual = intval($estudiante['id_nivel']);
+            if (!$nivel) {
+                throw new Exception('El nivel seleccionado no existe.');
+            }
 
-    // Verificar que el nivel seleccionado sea anterior al actual
-    if ($id_nivel_nuevo >= $id_nivel_actual) {
-        die("Solo puede reiniciar el recorrido en un nivel anterior al actual.");
-    }
-
-    // Buscar el período académico activo
-    $sql_periodo = "SELECT id_periodo
+            // Obtener el período académico activo.
+            $resultado = $conexion->query(
+                "SELECT id_periodo
                 FROM periodos_academicos
                 WHERE estado = 1
-                LIMIT 1";
+                LIMIT 1"
+            );
 
-    $resultado_periodo = $conexion->query($sql_periodo);
+            $periodo = $resultado->fetch_assoc();
 
-    // Verificar que la consulta se ejecutó correctamente
-    if (!$resultado_periodo) {
-        die("Error al consultar el período académico: " . $conexion->error);
-    }
+            if (!$periodo) {
+                throw new Exception('No existe un período académico activo.');
+            }
 
-    // Verificar que exista un período activo
-    if ($resultado_periodo->num_rows == 0) {
-        die("No existe un período académico activo.");
-    }
+            $id_periodo = (int)$periodo['id_periodo'];
 
-    // Obtener el identificador del período activo
-    $periodo = $resultado_periodo->fetch_assoc();
+            // 1. Eliminar todas las calificaciones anteriores.
+            $consulta = $conexion->prepare(
+                "DELETE FROM calificaciones
+                WHERE id_estudiante = ?"
+            );
+            $consulta->bind_param('i', $id_estudiante);
+            $consulta->execute();
+            $consulta->close();
 
-    $id_periodo = intval($periodo['id_periodo']);
+            // 2. Eliminar todas las asistencias anteriores.
+            $consulta = $conexion->prepare(
+                "DELETE FROM asistencia
+                WHERE id_estudiante = ?"
+            );
+            $consulta->bind_param('i', $id_estudiante);
+            $consulta->execute();
+            $consulta->close();
 
-    // Verificar si el estudiante ya estuvo inscrito en este período
-    $sql_verificar_inscripcion = "SELECT id_inscripcion
-                             FROM inscripciones
-                             WHERE id_estudiante = '$id_estudiante'
-                             AND id_periodo = '$id_periodo'
-                             LIMIT 1";
+            // 3. Eliminar todas las inscripciones anteriores.
+            $consulta = $conexion->prepare(
+                "DELETE FROM inscripciones
+                WHERE id_estudiante = ?"
+            );
+            $consulta->bind_param('i', $id_estudiante);
+            $consulta->execute();
+            $consulta->close();
 
-    $resultado_verificar_inscripcion = $conexion->query($sql_verificar_inscripcion);
+            // 4. Actualizar el nivel del estudiante.
+            $consulta = $conexion->prepare(
+                "UPDATE estudiantes
+                SET id_nivel = ?
+                WHERE id_estudiante = ?"
+            );
+            $consulta->bind_param(
+                'ii',
+                $id_nivel_nuevo,
+                $id_estudiante
+            );
+            $consulta->execute();
+            $consulta->close();
 
-    // Verificar si ocurrió un error en la consulta
-    if (!$resultado_verificar_inscripcion) {
-        die("Error al verificar la inscripción: " . $conexion->error);
-    }
+            // 5. Crear una inscripción nueva en el período activo.
+            $token_qr = bin2hex(random_bytes(16));
 
-    // Evitar inscripciones duplicadas en el mismo período
-    if ($resultado_verificar_inscripcion->num_rows > 0) {
-        die("Este estudiante ya estuvo inscrito en el período académico activo. Para reiniciar su recorrido, debe hacerlo en un período nuevo.");
-    }
+            $consulta = $conexion->prepare(
+                "INSERT INTO inscripciones
+            (id_estudiante, id_nivel, id_periodo,
+            fecha_inscripcion, estado,
+            estatus_presencial, token_qr)
+            VALUES (?, ?, ?, NOW(), 1, 'asistido', ?)"
+            );
 
 
-    // Iniciar una transacción para realizar el reinicio de forma segura
-    $conexion->begin_transaction();
+            $consulta->bind_param(
+                'iiis',
+                $id_estudiante,
+                $id_nivel_nuevo,
+                $id_periodo,
+                $token_qr
+            );
+            $consulta->execute();
 
-    // Colocar como inactiva la inscripción actual del estudiante
-    $sql_inactivar = "UPDATE inscripciones
-                  SET estado = 0
-                  WHERE id_estudiante = '$id_estudiante'
-                  AND estado = 1";
+            $id_inscripcion_nueva = $conexion->insert_id;
+            $consulta->close();
 
-    $resultado_inactivar = $conexion->query($sql_inactivar);
+            // Confirmar únicamente cuando todo haya funcionado.
+            $conexion->commit();
 
-    // Si ocurre un error, deshacer los cambios realizados en la transacción
-    if (!$resultado_inactivar) {
-        $conexion->rollback();
-        die("Error al desactivar la inscripción actual: " . $conexion->error);
-    }
+            header("Location: detalle_estudiante.php?id_inscripcion=" . $id_inscripcion_nueva);
+            exit;
+        } catch (Throwable $error) {
+            $conexion->rollback();
+            error_log('Error al reiniciar recorrido: ' . $error->getMessage());
 
-    // Actualizar el nivel actual del estudiante
-    $sql_actualizar_nivel = "UPDATE estudiantes
-                         SET id_nivel = '$id_nivel_nuevo'
-                         WHERE id_estudiante = '$id_estudiante'";
-
-    $resultado_actualizar_nivel = $conexion->query($sql_actualizar_nivel);
-
-    // Si ocurre un error, deshacer los cambios realizados en la transacción
-    if (!$resultado_actualizar_nivel) {
-        $conexion->rollback();
-        die("Error al actualizar el nivel del estudiante: " . $conexion->error);
-    }
-
-    // Crear una nueva inscripción activa en el nivel seleccionado y período activo
-    $token_qr = md5(uniqid(rand(), true));
-
-    $sql_nueva_inscripcion = "INSERT INTO inscripciones
-                      (id_estudiante, id_nivel, id_periodo, fecha_inscripcion, estado, estatus_presencial, token_qr)
-                      VALUES
-                      ('$id_estudiante', '$id_nivel_nuevo', '$id_periodo', NOW(), 1, 'pendiente', '$token_qr')";
-
-    $resultado_nueva_inscripcion = $conexion->query($sql_nueva_inscripcion);
-
-    // Si ocurre un error, deshacer los cambios realizados en la transacción
-    if (!$resultado_nueva_inscripcion) {
-        $conexion->rollback();
-        die("Error al crear la nueva inscripción: " . $conexion->error);
-    }
-
-    // Obtener el id de la nueva inscripción creada
-    $id_inscripcion_nueva = $conexion->insert_id;
-
-    // Confirmar todos los cambios realizados en la transacción
-    $conexion->commit();
-
-    // Regresar al detalle de la nueva inscripción
-    header("Location: detalle_estudiante.php?id_inscripcion=$id_inscripcion_nueva");
-    exit;
+            http_response_code(500);
+            exit('No se pudo completar el reinicio académico. '
+                . 'No se aplicaron cambios. Revisa el registro de errores.');
+        }

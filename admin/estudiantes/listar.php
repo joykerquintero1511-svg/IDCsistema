@@ -154,6 +154,9 @@
                 <a href="../promover_estudiantes.php" class="buttom-estudiantes">
                     Promover Estudiantes
                 </a>
+                <a href="../../profesores/consultar_asistencias.php" class="buttom-estudiantes">
+                    Consultar Asistencias
+                </a>
             </div>
 
             <!-- Formulario de búsqueda y filtros -->

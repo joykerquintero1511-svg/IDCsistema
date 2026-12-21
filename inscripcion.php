@@ -38,16 +38,31 @@
         <style>
             #msg-cedula,
             #msg-email {
-                font-weight: bold;
-                font-size: 1.4rem;
-                display: inline-block;
-                margin-top: 0.6rem;
-                background-color: transparent !important;
-                padding: 0 !important;
-                border: none !important;
-                box-shadow: none !important;
+                display: block;
+                width: fit-content;
+                max-width: 100%;
+                margin-top: 10px;
+                padding: 10px 14px !important;
+                border-radius: 8px;
+                font-size: 14px;
+                font-weight: 700;
+                line-height: 1.5;
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-                text-shadow: 0 1px 2px rgba(0, 0, 0, 0.42);
+                color: #ffffff !important;
+                background-color: #142132 !important;
+                border-left: 4px solid #008cff !important;
+                box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+            }
+
+            #msg-cedula:empty,
+            #msg-email:empty {
+                display: none;
+            }
+
+            /* Mostrar la cédula en color blanco para mejorar su visibilidad. */
+            #cedula {
+                color: #ffffff !important;
+                -webkit-text-fill-color: #ffffff;
             }
         </style>
 
@@ -101,8 +116,8 @@
                                         <input class="u-fullwidth" type="text" name="cedula" id="cedula" placeholder="00000000" required maxlength="8" pattern="[0-9]{7,8}" title="La cédula debe contener mínimo 7 y máximo 8 números"
                                             oninput="this.value = this.value.replace(/[^0-9]/g, '');"
                                             style="background: rgba(255,255,255,0.05); color: #fff; border-color: rgba(255,255,255,0.1); padding: 1.5rem; border-radius: 6px; flex: 1; height: 5.4rem; margin-bottom: 0;">
-                                        <span id="msg-cedula" class="mensaje-validacion"></span>
                                     </div>
+                                    <span id="msg-cedula" class="mensaje-validacion"></span>
                                 </div>
 
                                 <div style="margin-bottom: 2rem;">
@@ -385,56 +400,67 @@
 
                     if (!inputElement || !spanElement) return;
 
-                    inputElement.addEventListener('blur', function() {
-                        let valor = this.value.trim();
+                    // La cédula se valida al salir del campo.
+                    // El correo se valida al modificarlo y al salir.
+                    let eventos = inputId === 'cedula' ? ['blur'] : ['blur', 'input'];
 
-                        if (valor === '') {
-                            spanElement.textContent = '';
-                            this.style.borderColor = 'rgba(255,255,255,0.1)';
-                            if (inputId === 'email') {
-                                correoBloqueado = false;
-                                actualizarEstadoBoton();
-                            }
-                            return;
-                        }
+                    eventos.forEach(function(evento) {
+                        inputElement.addEventListener(evento, function() {
+                            let valor = this.value.trim();
 
-                        let formData = new FormData();
-                        formData.append(campoPOST, valor);
-                        formData.append('tipo', (campoPOST === 'correo') ? 'reinscripcion' : 'estudiante');
-
-                        fetch('validar_campo.php', {
-                                method: 'POST',
-                                body: formData
-                            })
-                            .then(response => response.json())
-                            .then(data => {
-                                spanElement.textContent = data.mensaje;
-                                if (data.status === 'error') {
-                                    spanElement.style.color = '#ef4444';
-                                    this.style.borderColor = '#ef4444';
-                                    if (inputId === 'email') {
-                                        correoBloqueado = true;
-                                        actualizarEstadoBoton();
-                                    }
-                                } else if (data.status === 'info') {
-                                    spanElement.style.color = '#3b82f6';
-                                    this.style.borderColor = '#3b82f6';
-                                    if (inputId === 'email') {
-                                        correoBloqueado = false;
-                                        actualizarEstadoBoton();
-                                    }
-                                } else {
-                                    spanElement.style.color = '#2ecc71';
-                                    this.style.borderColor = '#2ecc71';
-                                    if (inputId === 'email') {
-                                        correoBloqueado = false;
-                                        actualizarEstadoBoton();
-                                    }
+                            if (valor === '') {
+                                spanElement.textContent = '';
+                                this.style.borderColor = 'rgba(255,255,255,0.1)';
+                                if (inputId === 'email') {
+                                    correoBloqueado = false;
+                                    actualizarEstadoBoton();
                                 }
-                            })
-                            .catch(error => {
-                                console.error('Error en la validación:', error);
-                            });
+                                return;
+                            }
+
+                            let formData = new FormData();
+                            formData.append(campoPOST, valor);
+                            formData.append('tipo', (campoPOST === 'correo') ? 'reinscripcion' : 'estudiante');
+
+                            // Enviar la cédula únicamente al validar el correo.
+                            if (campoPOST === 'correo') {
+                                formData.append('cedula_estudiante', inputCedula.value.trim());
+                            }
+
+                            fetch('validar_campo.php', {
+                                    method: 'POST',
+                                    body: formData
+                                })
+                                .then(response => response.json())
+                                .then(data => {
+                                    spanElement.textContent = data.mensaje;
+                                    if (data.status === 'error') {
+                                        spanElement.style.color = '#ef4444';
+                                        this.style.borderColor = '#ef4444';
+                                        if (inputId === 'email') {
+                                            correoBloqueado = true;
+                                            actualizarEstadoBoton();
+                                        }
+                                    } else if (data.status === 'info') {
+                                        spanElement.style.color = '#3b82f6';
+                                        this.style.borderColor = '#3b82f6';
+                                        if (inputId === 'email') {
+                                            correoBloqueado = false;
+                                            actualizarEstadoBoton();
+                                        }
+                                    } else {
+                                        spanElement.style.color = '#2ecc71';
+                                        this.style.borderColor = '#2ecc71';
+                                        if (inputId === 'email') {
+                                            correoBloqueado = false;
+                                            actualizarEstadoBoton();
+                                        }
+                                    }
+                                })
+                                .catch(error => {
+                                    console.error('Error en la validación:', error);
+                                });
+                        });
                     });
                 }
 

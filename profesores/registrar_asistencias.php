@@ -54,13 +54,29 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['guardar_asistencia']))
     $fecha_clase = trim($_POST['fecha_clase'] ?? '');
     $asistencias = $_POST['asistencia'] ?? [];
     $observaciones = $_POST['observaciones'] ?? [];
+
     $nivel_formulario = isset($_POST['id_nivel']) && $_POST['id_nivel'] !== ''
         ? intval($_POST['id_nivel'])
         : $nivel_seleccionado;
 
+    // Obtener el período académico activo.
+    $sql_periodo = "SELECT id_periodo
+                FROM periodos_academicos
+                WHERE estado = 1
+                LIMIT 1";
+
+    $resultado_periodo = mysqli_query($conexion, $sql_periodo);
+
+    $id_periodo_asistencia = ($resultado_periodo && mysqli_num_rows($resultado_periodo) > 0)
+        ? (int) mysqli_fetch_assoc($resultado_periodo)['id_periodo']
+        : 0;
+
     // Validación de seguridad estricta en el POST
     if ($nivel_formulario <= 0 || !array_key_exists($nivel_formulario, $niveles_permitidos)) {
         $mensaje = "No tienes autorización para registrar asistencia en este nivel.";
+        $tipo_mensaje = "error";
+    } elseif ($id_periodo_asistencia <= 0) {
+        $mensaje = "No existe un período académico activo.";
         $tipo_mensaje = "error";
     } elseif (empty($fecha_clase)) {
         $mensaje = "Seleccione una fecha válida.";
@@ -73,7 +89,12 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['guardar_asistencia']))
         $error_flag = false;
         $detalle_error = "";
 
-        $sql_insert = "INSERT INTO asistencia (id_estudiante, fecha, estado, observaciones) VALUES (?, ?, ?, ?)";
+        $sql_insert = "INSERT INTO asistencia
+               (id_estudiante, id_nivel, id_periodo, fecha, estado, observaciones)
+               VALUES (?, ?, ?, ?, ?, ?)
+               ON DUPLICATE KEY UPDATE
+                   estado = VALUES(estado),
+                   observaciones = VALUES(observaciones)";
         $stmt = mysqli_prepare($conexion, $sql_insert);
 
         if ($stmt) {
@@ -88,7 +109,16 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['guardar_asistencia']))
                     break;
                 }
 
-                mysqli_stmt_bind_param($stmt, "isss", $id_alumno_int, $fecha_clase, $estado_limpio, $obs);
+                mysqli_stmt_bind_param(
+                    $stmt,
+                    "iiisss",
+                    $id_alumno,
+                    $nivel_formulario,
+                    $id_periodo_asistencia,
+                    $fecha_clase,
+                    $estado,
+                    $obs
+                );
 
                 if (!mysqli_stmt_execute($stmt)) {
                     $error_flag = true;
@@ -434,8 +464,20 @@ if ($nivel_seleccionado > 0) {
                             <?php endif; ?>
                         </tbody>
                     </table>
+                    <button type="submit" name="guardar_asistencia" class="btn-save">
+                        Guardar Lista de Asistencia
+                    </button>
+                </form>
 
-                    <button type="submit" name="guardar_asistencia" class="btn-save">Guardar Lista de Asistencia</button>
+                <!-- Consultar las asistencias registradas en la base de datos. -->
+                <a href="consultar_asistencias.php?nivel=<?php echo $nivel_seleccionado; ?>"
+                    style="display: block; text-align: center; margin-top: 15px;
+                    padding: 15px; background: #334155; color: white;
+                    border-radius: 8px; text-decoration: none;
+                    font-weight: bold;">
+                    Consultar Asistencias
+                </a>
+
                 </form>
 
             <?php else: ?>
