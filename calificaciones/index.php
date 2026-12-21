@@ -223,6 +223,7 @@ if (isset($_GET['id_nivel'])) {
             AND inscripciones.id_nivel = '$id_nivel'
             AND inscripciones.id_periodo = '$id_periodo_activo'
             AND inscripciones.estado = 1
+            AND inscripciones.estatus_presencial = 'asistido'
 
         LEFT JOIN calificaciones
             ON estudiantes.id_estudiante = calificaciones.id_estudiante

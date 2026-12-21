@@ -183,7 +183,7 @@ try {
         AND id_nivel = '$id_nivel'
         AND id_periodo = '$id_periodo_activo'
         AND estado = 1
-        AND estatus_presencial = 'confirmado'
+        AND estatus_presencial = 'asistido'
         LIMIT 1
     ";
 
