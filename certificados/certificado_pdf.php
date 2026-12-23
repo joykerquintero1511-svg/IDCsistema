@@ -29,7 +29,6 @@
     estudiantes.id_estudiante,
     personas.nombre,
     personas.apellido,
-    personas.cedula,
     niveles.nivel_academico
     FROM inscripciones
     INNER JOIN estudiantes
@@ -212,18 +211,12 @@
                 top: 100mm;
                 left: 12%;
                 width: 76%;
-                adding-bottom: 4mm;
+                padding-bottom: 4mm;
                 border-bottom: 1px solid #123b5d;
                 font-size: 37px;
                 font-weight: bold;
                 color: #163f63;
             }
-
-            .cedula {
-                font-size: 24px;
-
-            }
-
 
             .descripcion {
                 position: absolute;
@@ -367,11 +360,6 @@
             <!--aca se muestra el nombre  -->
             <div class="<?php echo $clase_nombre; ?>">
                 <?php echo htmlspecialchars($nombre_completo); ?>
-                <div class="cedula">
-                    C.I :<?php echo htmlspecialchars($datos_certificado['cedula']);
-                            ?>
-                </div>
-
             </div>
             <div class="descripcion">Ha cursado y aprobado satisfactoriamente el nivel de formación</div>
 
