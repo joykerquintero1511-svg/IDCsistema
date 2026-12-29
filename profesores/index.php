@@ -119,7 +119,7 @@ $_SESSION['panel_regreso'] = 'index.php';
                                     <!-- BOTÓN DE ELIMINACIÓN MANUAL -->
                                     <div>
                                         <a href="eliminar_asignacion.php?id=<?php echo $tarea['id_asignacion']; ?>"
-                                            onclick="return confirm('¿Estás seguro de que deseas eliminar esta asignación?');"
+                                            onclick="return confirmarEliminarAsignacion(this);"
                                             style="background: #7f1d1d; color: #fee2e2; padding: 6px 12px; border-radius: 6px; text-decoration: none; font-size: 0.85rem; font-weight: bold; border: 1px solid #ef4444;">
                                             🗑️ Eliminar
                                         </a>
@@ -137,6 +137,47 @@ $_SESSION['panel_regreso'] = 'index.php';
         </div>
     </main>
     <?php include '../script-seguridad.php'; ?>
+
+    <!-- Librería para mensajes personalizados -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <script>
+        // Confirmar la eliminación de una asignación
+        function confirmarEliminarAsignacion(enlace) {
+
+            // Mantener la confirmación si la librería no carga
+            if (typeof Swal === 'undefined') {
+                return confirm('¿Estás seguro de que deseas eliminar esta asignación?');
+            }
+
+            Swal.fire({
+                title: '¿Eliminar asignación?',
+                text: 'La asignación será eliminada permanentemente. Esta acción no se puede deshacer.',
+                icon: 'warning',
+                iconColor: '#f87171',
+                background: '#111827',
+                color: '#ffffff',
+                showCancelButton: true,
+                confirmButtonText: 'Sí, eliminar',
+                cancelButtonText: 'Cancelar',
+                confirmButtonColor: '#dc2626',
+                cancelButtonColor: '#374151',
+                reverseButtons: true
+            }).then(function(resultado) {
+
+                if (resultado.isConfirmed) {
+                    window.location.href = enlace.href;
+                }
+
+            });
+
+            return false;
+        }
+    </script>
+
+</body>
+
+</html>
 
 </body>
 

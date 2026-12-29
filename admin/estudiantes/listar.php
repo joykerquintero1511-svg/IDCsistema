@@ -128,6 +128,47 @@
         <link rel="icon" type="image/png" href="/IDCsistema/images/EFB.png">
         <link rel="stylesheet" href="/IDCsistema/css/mystyle.css">
         <link rel="stylesheet" href="/IDCsistema/css/movil.css">
+
+        <style>
+            .estudiantes-btn-action {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 32px;
+                height: 32px;
+                padding: 0;
+                margin: 0 3px;
+                vertical-align: middle;
+                transition: all 0.2s ease;
+            }
+
+            .estudiantes-btn-action,
+            .estudiantes-btn-action:hover {
+                background: transparent;
+                border: none;
+            }
+
+            .estudiantes-btn-action svg {
+                width: 20px;
+                height: 20px;
+            }
+
+            .estudiantes-btn-edit {
+                color: #60a5fa;
+            }
+
+            .estudiantes-btn-certify {
+                color: #facc15;
+            }
+
+            .estudiantes-btn-delete {
+                color: #f87171;
+            }
+
+            .estudiantes-btn-action:hover {
+                transform: scale(1.15);
+            }
+        </style>
     </head>
 
     <body>
@@ -276,15 +317,26 @@
 
                                     <td>
                                         <a href="editar.php?id=<?php echo $fila['id_estudiante']; ?>" class="estudiantes-btn-action estudiantes-btn-edit" title="Editar Estudiante">
-                                            ✏️
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <path d="M12 20h9" />
+                                                <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z" />
+                                            </svg>
                                         </a>
 
                                         <a href="certificados_estudiante.php?id_estudiante=<?php echo $fila['id_estudiante']; ?>" class="estudiantes-btn-action estudiantes-btn-certify" title="Ver Certificados del Estudiante">
-                                            📜
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <circle cx="12" cy="8" r="6" />
+                                                <path d="M8 13l-1 8 5-3 5 3-1-8" />
+                                            </svg>
                                         </a>
 
                                         <a href="eliminar.php?id=<?php echo $fila['id_estudiante']; ?>" class="estudiantes-btn-action estudiantes-btn-delete" title="Eliminar Estudiante">
-                                            🗑️
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <path d="M3 6h18" />
+                                                <path d="M19 6l-1 14H6L5 6" />
+                                                <path d="M9 6V3h6v3" />
+                                                <path d="M10 10v6m4-6v6" />
+                                            </svg>
                                         </a>
                                     </td>
                                 </tr>

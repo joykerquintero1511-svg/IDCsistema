@@ -38,7 +38,29 @@
     INNER JOIN niveles
     ON inscripciones.id_nivel = niveles.id_nivel
     WHERE inscripciones.id_inscripcion = '$id_inscripcion'
-    ";
+AND inscripciones.estatus_presencial = 'asistido'
+
+AND EXISTS (
+    SELECT 1
+    FROM calificaciones
+    WHERE calificaciones.id_estudiante = inscripciones.id_estudiante
+    AND calificaciones.id_nivel = inscripciones.id_nivel
+    AND calificaciones.id_periodo = inscripciones.id_periodo
+    AND calificaciones.nota_final >= 14
+)
+
+AND NOT EXISTS (
+    SELECT 1
+    FROM calificaciones
+    WHERE calificaciones.id_estudiante = inscripciones.id_estudiante
+    AND calificaciones.id_nivel = inscripciones.id_nivel
+    AND calificaciones.id_periodo = inscripciones.id_periodo
+    AND (
+        calificaciones.nota_final IS NULL
+        OR calificaciones.nota_final < 14
+    )
+)
+";
 
     $resultado_certificado = mysqli_query($conexion, $sql_certificado);
 
@@ -47,7 +69,7 @@
     // Verificar que la inscripción exista
 
     if (!$datos_certificado) {
-        die("No se encontraron datos para este certificado.");
+        die("Certificado no disponible. La inscripción no cumple los requisitos de aprobación.");
     }
 
     // Consultar el nombre y cargo del firmante.

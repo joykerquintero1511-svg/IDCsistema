@@ -93,7 +93,47 @@
     $evaluacion_sql = mysqli_real_escape_string($conexion, $evaluacion);
 
     if ($id_nivel <= 0 || $evaluacion == '') {
-        die("Datos incompletos para generar el PDF.");
+        die('
+    <!DOCTYPE html>
+    <html lang="es">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Reporte de calificaciones - EFB</title>
+    </head>
+
+    <body style="margin:0; background:#0b0f19; color:white;
+                 font-family:Arial,sans-serif; min-height:100vh;
+                 display:flex; align-items:center; justify-content:center;">
+
+        <div style="background:#111827; padding:35px;
+                    border-radius:12px; max-width:420px;
+                    width:85%; text-align:center;
+                    border:1px solid #273449; box-sizing:border-box;">
+
+            <div style="color:#fbbf24; font-size:40px;">
+                &#9888;
+            </div>
+
+            <h2>No se puede generar el PDF</h2>
+
+            <p style="color:#d1d5db; line-height:1.6;">
+                Selecciona un nivel académico y una evaluación
+                para generar el reporte de calificaciones.
+            </p>
+
+            <a href="ver_notas.php"
+               style="display:inline-block; background:#008cff;
+                      color:white; padding:12px 22px;
+                      border-radius:6px; text-decoration:none;
+                      margin-top:15px;">
+                Volver a calificaciones
+            </a>
+
+        </div>
+    </body>
+    </html>
+    ');
     }
 
     // Verificar que el profesor tenga asignado el nivel
